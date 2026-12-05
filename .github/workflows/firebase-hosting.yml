@@ -11,7 +11,7 @@ jobs:
       - name: التأكد من وجود مفتاح Firebase
         id: key
         run: echo "ok=${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}" >> "$GITHUB_OUTPUT"
-      - name: نشر على nafes-980b6.web.app
+      - name: نشر على nafes-sa.web.app
         if: steps.key.outputs.ok == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
