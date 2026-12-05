@@ -11,5 +11,5 @@ window.NAFES_FB = {
   },
   admins: ["manalhmd503@gmail.com"],
   /* رابط Apps Script (Web app) لإرسال الحجوزات للشيت وواتساب. اتركه فارغًا لإيقاف الميزة */
-  hook: ""
+  hook: "https://script.google.com/macros/s/AKfycbxiknXghdLrgBcbpJVvYccX4t-LyK4LlnW0-TCGrHyJG3w5TSDeGUwe1G5pxvOM5QNMdQ/exec"
 };
