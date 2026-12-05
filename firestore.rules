@@ -4,7 +4,7 @@ service cloud.firestore {
     // اكتب إيميلات الإدارة هنا بنفس ما هي في firebase-config.js
     function isAdmin() {
       return request.auth != null && request.auth.token.email != null
-        && request.auth.token.email.lower() in ['admin@example.com'];
+        && request.auth.token.email.lower() in ['manalhmd503@gmail.com'];
     }
     function own(uid) { return request.auth != null && request.auth.uid == uid; }
 

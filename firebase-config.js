@@ -9,5 +9,5 @@ window.NAFES_FB = {
     messagingSenderId: "62008138034",
     appId: "1:62008138034:web:89ee69b9f75a0bfbd09f2b"
   },
-  admins: []
+  admins: ["manalhmd503@gmail.com"]
 };
