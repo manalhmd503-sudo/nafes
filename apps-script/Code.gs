@@ -8,6 +8,8 @@
  *   WA_LANG       رمز اللغة (مثال: ar)
  *   DAILY_LIMIT   اختياري، أقصى عدد رسائل في اليوم (الافتراضي: بلا حد)
  */
+// اتركه فارغًا إذا السكربت مفتوح من داخل الشيت (Extensions > Apps Script)، أو ضع معرّف الشيت إذا السكربت مستقل
+const SHEET_ID = '';
 const SHEET = 'الحجوزات';
 const PENDING = 'بانتظار الإرسال';
 const HEAD = ['رقم الحجز', 'الوقت', 'ولي الأمر', 'الجوال', 'البرامج', 'المشاركون', 'عدد', 'الإجمالي', 'ملاحظات', 'حالة واتساب'];
@@ -71,7 +73,7 @@ function retryFailed() {
 }
 
 function sheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(SHEET);
   if (!sh) { sh = ss.insertSheet(SHEET); sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); sh.setRightToLeft(true); }
   return sh;
