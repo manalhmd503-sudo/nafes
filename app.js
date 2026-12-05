@@ -138,6 +138,9 @@ const closeAll=()=>["#drawer","#ov","#modal"].forEach(s=>$(s).classList.remove("
 $("#cartBtn").onclick=openCart;$("#closeCart").onclick=closeAll;$("#ov").onclick=closeAll;
 $("#favBtn").onclick=()=>{setF("fav","all");document.getElementById("programs").scrollIntoView()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAll()});
+/* إرسال نسخة من الحجز إلى Google Sheet + واتساب (اختياري: يعمل فقط إذا وُضع hook في firebase-config.js) */
+const sendHook=it=>{try{const u=window.NAFES_FB&&window.NAFES_FB.hook;if(!u||String(it.ref).indexOf("NF-")!==0)return;
+ fetch(u,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({ref:it.ref,at:it.at,name:it.name,phone:intl(it.phone),kids:it.kids,count:it.count,total:it.total,tr:it.tr||"",notes:it.notes||"",programs:(it.lines||[]).map(l=>l.n+" ×"+l.count).join("، ")})}).catch(()=>{})}catch(e){}};
 const confirmBooking=async btn=>{
  const pn=$("#pn").value.trim(),ph=$("#ph").value.replace(/\s/g,""),kd=$("#kids").value.trim();
  if(!pn||!kd){$("#fmsg").textContent="الرجاء تعبئة الاسم وأسماء المشاركين";return}
@@ -149,6 +152,7 @@ const confirmBooking=async btn=>{
   if(live&&uid){const ref2=db.doc("bookings/"+uid),cur=await ref2.get(),old=cur.exists&&Array.isArray(cur.data().items)?cur.data().items:[];await ref2.set({items:[...old,item]})}
   else{mine=[...mine,item];S("nf_mine",mine)}
  }catch(e){btn.disabled=false;btn.textContent="تأكيد الحجز";$("#fmsg").textContent=e&&e.code==="invalid_argument"?"لا تملك صلاحية الحجز من هذا الحساب.":"تعذّر حفظ الحجز، حاول مرة أخرى.";return}
+ sendHook(item);
  $("#dt").textContent="تم استلام الحجز";
  const ok=document.createElement("div");ok.className="empty";
  ok.innerHTML=`<h3 style="color:var(--mint);font-size:26px">شكرًا لك!</h3><p>رقم الحجز: <b dir="ltr">${ref}</b><br>الإجمالي: <b>${sar(item.total)}</b></p><p>حجزك الآن بانتظار المراجعة، وستصلك رسالة القبول على واتساب.</p><a class="btn wa-b" target="_blank" rel="noopener" href="${esc(waLink(SET.wa,"السلام عليكم، سجّلت حجز رقم "+ref+" وأبغى أتأكد منه."))}">تواصل معنا على واتساب</a>${live?"":`<p class="note">وضع العرض: حُفظ الحجز في هذا المتصفح فقط.</p>`}`;

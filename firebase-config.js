@@ -9,5 +9,7 @@ window.NAFES_FB = {
     messagingSenderId: "62008138034",
     appId: "1:62008138034:web:89ee69b9f75a0bfbd09f2b"
   },
-  admins: ["manalhmd503@gmail.com"]
+  admins: ["manalhmd503@gmail.com"],
+  /* رابط Apps Script (Web app) لإرسال الحجوزات للشيت وواتساب. اتركه فارغًا لإيقاف الميزة */
+  hook: ""
 };
