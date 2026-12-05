@@ -1,7 +1,13 @@
-/* إعدادات Firebase لموقع نافس للترفيه.
-   الصق هنا كود firebaseConfig من: Firebase ← Project settings ← Your apps ← تطبيق الويب.
-   واكتب إيميلات الإدارة في admins (ونفس الإيميلات في ملف firestore.rules). */
+/* إعدادات Firebase لموقع نافس للترفيه (هذه القيم عامة وآمنة للنشر).
+   اكتب إيميلات الإدارة في admins، ونفس الإيميلات في ملف firestore.rules. */
 window.NAFES_FB = {
-  config: null,
+  config: {
+    apiKey: "AIzaSyBA9v9G9VSXovQOl21wF5kDc_6_mFm0Lkk",
+    authDomain: "nafes-980b6.firebaseapp.com",
+    projectId: "nafes-980b6",
+    storageBucket: "nafes-980b6.firebasestorage.app",
+    messagingSenderId: "62008138034",
+    appId: "1:62008138034:web:89ee69b9f75a0bfbd09f2b"
+  },
   admins: []
 };
