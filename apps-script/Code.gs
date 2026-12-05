@@ -9,6 +9,7 @@
  *   DAILY_LIMIT   اختياري، أقصى عدد رسائل في اليوم (الافتراضي 150)
  */
 const SHEET = 'الحجوزات';
+const PENDING = 'بانتظار الإرسال';
 const HEAD = ['رقم الحجز', 'الوقت', 'ولي الأمر', 'الجوال', 'البرامج', 'المشاركون', 'عدد', 'الإجمالي', 'ملاحظات', 'حالة واتساب'];
 
 function doPost(e) {
@@ -16,6 +17,7 @@ function doPost(e) {
   lock.waitLock(20000);
   try {
     const d = JSON.parse(e.postData.contents);
+    if (d.action === 'mark') return mark_(d);
     if (!/^NF-\d{5}$/.test(d.ref || '') || !/^9665\d{8}$/.test(d.phone || '')) return out('bad');
     const sh = sheet_();
     const refs = sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), 1).getValues().flat();
@@ -25,7 +27,7 @@ function doPost(e) {
       d.ref, new Date(d.at || Date.now()), clip(d.name, 80), "'" + d.phone, clip(d.programs, 300),
       clip(d.kids, 500), Number(d.count) || 0, Number(d.total) || 0, clip((d.tr ? d.tr + ' ' : '') + (d.notes || ''), 400), 'جارٍ الإرسال'
     ]]);
-    sh.getRange(row, HEAD.length).setValue(sendWa_(d));
+    sh.getRange(row, HEAD.length).setValue(sendWa_(d));  // بدون مفاتيح Meta يبقى الصف «بانتظار الإرسال» ليرسله برنامج wa-sender
     return out('ok');
   } catch (err) {
     return out('err');
@@ -37,7 +39,7 @@ function doPost(e) {
 function sendWa_(d) {
   const p = PropertiesService.getScriptProperties();
   const token = p.getProperty('WA_TOKEN'), id = p.getProperty('WA_PHONE_ID'), tpl = p.getProperty('WA_TEMPLATE');
-  if (!token || !id || !tpl) return 'لم يُضبط واتساب';
+  if (!token || !id || !tpl) return PENDING;
   const day = Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyyMMdd');
   const key = 'cnt_' + day, n = Number(p.getProperty(key) || 0);
   if (n >= Number(p.getProperty('DAILY_LIMIT') || 150)) return 'تجاوز الحد اليومي';
@@ -74,3 +76,29 @@ function sheet_() {
 }
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
 const out = s => ContentService.createTextOutput(s);
+
+/* ===== الإرسال المجاني عبر برنامج wa-sender (غير رسمي) =====
+   Script property: SENDER_KEY = كلمة سر طويلة عشوائية (نفسها في ملف .env عند البرنامج) */
+function keyOk_(k) { const s = PropertiesService.getScriptProperties().getProperty('SENDER_KEY'); return !!s && s.length >= 16 && k === s; }
+
+function doGet(e) {
+  if (!e || !e.parameter || !keyOk_(e.parameter.key)) return out('no');
+  const sh = sheet_(), last = sh.getLastRow(), list = [];
+  if (last > 1) {
+    const v = sh.getRange(2, 1, last - 1, HEAD.length).getValues();
+    for (let i = 0; i < v.length && list.length < 20; i++) {
+      if (v[i][HEAD.length - 1] === PENDING) list.push({ ref: v[i][0], name: v[i][2], phone: String(v[i][3]).replace(/\D/g, ''), programs: v[i][4], total: v[i][7] });
+    }
+  }
+  return ContentService.createTextOutput(JSON.stringify(list)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function mark_(d) {
+  if (!keyOk_(d.key)) return out('no');
+  const sh = sheet_(), last = sh.getLastRow();
+  if (last < 2) return out('none');
+  const refs = sh.getRange(2, 1, last - 1, 1).getValues().flat(), i = refs.indexOf(d.ref);
+  if (i < 0) return out('none');
+  sh.getRange(i + 2, HEAD.length).setValue(clip(d.status, 100));
+  return out('ok');
+}
