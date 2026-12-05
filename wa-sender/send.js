@@ -6,9 +6,7 @@ const qrcode = require('qrcode-terminal');
 
 // ===== الإعدادات =====
 const POLL_SECONDS = 45;          // كل كم ثانية يفحص الشيت
-const MIN_GAP = 25, MAX_GAP = 70; // فاصل عشوائي بين الرسائل (ثواني)
-const DAILY_LIMIT = 40;           // أقصى رسائل في اليوم
-const HOURS = [8, 23];            // لا يرسل خارج هذا النطاق (توقيت الجهاز)
+const MY_NUMBER = '966540440268'; // رقم المؤسسة: ينبّه البرنامج إذا الرقم المربوط غيره
 const MESSAGE = (b) =>
   `السلام عليكم ${b.name}،\nوصلنا حجزك رقم ${b.ref} في ${b.programs}.\nالإجمالي: ${b.total} ر.س\nنراجع الحجز ونرد عليك بالقبول قريبًا إن شاء الله.\n— نافس للترفيه`;
 // =====================
@@ -18,12 +16,13 @@ if (fs.existsSync('.env')) fs.readFileSync('.env', 'utf8').split(/\r?\n/).forEac
 const HOOK = env.HOOK_URL, KEY = env.SENDER_KEY;
 if (!HOOK || !KEY || HOOK.includes('رابط_') ) { console.error('عبّي HOOK_URL و SENDER_KEY في ملف .env'); process.exit(1); }
 
-const COUNT_FILE = 'count.json';
-const today = () => new Date().toISOString().slice(0, 10);
-const getCount = () => { try { const c = JSON.parse(fs.readFileSync(COUNT_FILE, 'utf8')); return c.d === today() ? c.n : 0; } catch (e) { return 0; } };
-const addCount = () => fs.writeFileSync(COUNT_FILE, JSON.stringify({ d: today(), n: getCount() + 1 }));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const rnd = (a, b) => (a + Math.random() * (b - a)) * 1000;
+const normPhone = (p) => {
+  let d = String(p == null ? '' : p).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 1776).replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('966')) d = d.slice(3).replace(/^0+/, '');
+  else if (/^05\d{8}$/.test(d)) d = d.slice(1);
+  return /^5\d{8}$/.test(d) ? '966' + d : d;
+};
 
 const pending = async () => { const r = await fetch(HOOK + '?key=' + encodeURIComponent(KEY), { redirect: 'follow' }); const t = await r.text(); try { return JSON.parse(t); } catch (e) { console.log('ردّ غير متوقع من السكربت'); return []; } };
 const mark = (ref, status) => fetch(HOOK, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'mark', key: KEY, ref, status }) }).catch(() => {});
@@ -36,19 +35,15 @@ let busy = false;
 async function cycle() {
   if (busy) return; busy = true;
   try {
-    const h = new Date().getHours();
-    if (h < HOURS[0] || h >= HOURS[1]) return;
     for (const b of await pending()) {
-      if (getCount() >= DAILY_LIMIT) { console.log('وصلنا الحد اليومي'); break; }
       try {
-        const id = await client.getNumberId(b.phone);
+        const id = await client.getNumberId(normPhone(b.phone));
         if (!id) { await mark(b.ref, 'الرقم ليس على واتساب'); continue; }
         await client.sendMessage(id._serialized, MESSAGE(b));
-        addCount(); await mark(b.ref, 'أُرسلت'); console.log('أُرسلت', b.ref);
+        await mark(b.ref, 'أُرسلت'); console.log('أُرسلت', b.ref);
       } catch (e) { console.log('فشل', b.ref, e.message); await mark(b.ref, 'فشل: ' + String(e.message).slice(0, 60)); }
-      await sleep(rnd(MIN_GAP, MAX_GAP));
     }
   } catch (e) { console.log('خطأ:', e.message); } finally { busy = false; }
 }
-client.on('ready', () => { console.log('جاهز. يفحص الحجوزات كل', POLL_SECONDS, 'ثانية'); cycle(); setInterval(cycle, POLL_SECONDS * 1000); });
+client.on('ready', () => { const me = client.info && client.info.wid && client.info.wid.user; if (me !== MY_NUMBER) console.log('تنبيه: الرقم المربوط (' + me + ') ليس رقم المؤسسة ' + MY_NUMBER); console.log('جاهز. يفحص الحجوزات كل', POLL_SECONDS, 'ثانية'); cycle(); setInterval(cycle, POLL_SECONDS * 1000); });
 client.initialize();

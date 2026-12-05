@@ -6,7 +6,7 @@
  *   WA_PHONE_ID   Phone number ID
  *   WA_TEMPLATE   اسم القالب المعتمد (مثال: booking_received)
  *   WA_LANG       رمز اللغة (مثال: ar)
- *   DAILY_LIMIT   اختياري، أقصى عدد رسائل في اليوم (الافتراضي 150)
+ *   DAILY_LIMIT   اختياري، أقصى عدد رسائل في اليوم (الافتراضي: بلا حد)
  */
 const SHEET = 'الحجوزات';
 const PENDING = 'بانتظار الإرسال';
@@ -18,7 +18,8 @@ function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents);
     if (d.action === 'mark') return mark_(d);
-    if (!/^NF-\d{5}$/.test(d.ref || '') || !/^9665\d{8}$/.test(d.phone || '')) return out('bad');
+    d.phone = normPhone_(d.phone);
+    if (!/^NF-\d{5}$/.test(d.ref || '') || !/^\d{10,15}$/.test(d.phone)) return out('bad');
     const sh = sheet_();
     const refs = sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), 1).getValues().flat();
     if (refs.indexOf(d.ref) >= 0) return out('dup');
@@ -42,7 +43,8 @@ function sendWa_(d) {
   if (!token || !id || !tpl) return PENDING;
   const day = Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyyMMdd');
   const key = 'cnt_' + day, n = Number(p.getProperty(key) || 0);
-  if (n >= Number(p.getProperty('DAILY_LIMIT') || 150)) return 'تجاوز الحد اليومي';
+  const lim = Number(p.getProperty('DAILY_LIMIT') || 0);
+  if (lim && n >= lim) return 'تجاوز الحد اليومي';
   const t = s => ({ type: 'text', text: clip(s, 120).replace(/[\n\t]+/g, ' ') || '-' });
   const body = {
     messaging_product: 'whatsapp', to: d.phone, type: 'template',
@@ -64,7 +66,7 @@ function retryFailed() {
     const st = String(sh.getRange(r, HEAD.length).getValue());
     if (st.indexOf('فشل') !== 0) continue;
     const v = sh.getRange(r, 1, 1, 8).getValues()[0];
-    sh.getRange(r, HEAD.length).setValue(sendWa_({ ref: v[0], name: v[2], phone: String(v[3]).replace(/\D/g, ''), programs: v[4], total: v[7] }));
+    sh.getRange(r, HEAD.length).setValue(sendWa_({ ref: v[0], name: v[2], phone: normPhone_(v[3]), programs: v[4], total: v[7] }));
   }
 }
 
@@ -73,6 +75,14 @@ function sheet_() {
   let sh = ss.getSheetByName(SHEET);
   if (!sh) { sh = ss.insertSheet(SHEET); sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); sh.setRightToLeft(true); }
   return sh;
+}
+/** يوحّد أي صيغة رقم إلى الصيغة الدولية بدون + (مثال: 966540440268) */
+function normPhone_(p) {
+  let d = String(p == null ? '' : p).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 1776).replace(/\D/g, '');
+  if (d.indexOf('00') === 0) d = d.slice(2);
+  if (d.indexOf('966') === 0) d = d.slice(3).replace(/^0+/, '');
+  else if (/^05\d{8}$/.test(d)) d = d.slice(1);
+  return /^5\d{8}$/.test(d) ? '966' + d : d;
 }
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
 const out = s => ContentService.createTextOutput(s);
@@ -87,7 +97,7 @@ function doGet(e) {
   if (last > 1) {
     const v = sh.getRange(2, 1, last - 1, HEAD.length).getValues();
     for (let i = 0; i < v.length && list.length < 20; i++) {
-      if (v[i][HEAD.length - 1] === PENDING) list.push({ ref: v[i][0], name: v[i][2], phone: String(v[i][3]).replace(/\D/g, ''), programs: v[i][4], total: v[i][7] });
+      if (v[i][HEAD.length - 1] === PENDING) list.push({ ref: v[i][0], name: v[i][2], phone: normPhone_(v[i][3]), programs: v[i][4], total: v[i][7] });
     }
   }
   return ContentService.createTextOutput(JSON.stringify(list)).setMimeType(ContentService.MimeType.JSON);

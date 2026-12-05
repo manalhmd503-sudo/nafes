@@ -21,7 +21,7 @@ const num=v=>Number.isFinite(+v)?+v:0;
 const sar=v=>(Math.round(num(v)*100)/100).toLocaleString("en-US")+" ر.س";
 const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const S=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const intl=ph=>{let d=String(ph||"").replace(/\D/g,"");if(d.startsWith("00"))d=d.slice(2);if(d.startsWith("05"))d="966"+d.slice(1);else if(d.startsWith("5")&&d.length===9)d="966"+d;return d};
+const intl=ph=>{let d=String(ph||"").replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/\D/g,"");if(d.startsWith("00"))d=d.slice(2);if(d.startsWith("966"))d=d.slice(3).replace(/^0+/,"");else if(d.startsWith("05")&&d.length===10)d=d.slice(1);if(/^5\d{8}$/.test(d))d="966"+d;return d};
 const waLink=(ph,txt)=>"https://wa.me/"+intl(ph)+(txt?"?text="+encodeURIComponent(txt):"");
 const fill=(t,o)=>String(t||"").replace(/\{([^}]+)\}/g,(m,k)=>o[k]??m);
 const day=ts=>{const d=new Date(ts);return d.getDate()+"/"+(d.getMonth()+1)};
@@ -125,7 +125,7 @@ const drawForm=()=>{
  $("#dt").textContent="بيانات الحجز";
  $("#items").innerHTML=`<form class="fm" id="bf" novalidate>
  <label for="pn">اسم ولي الأمر<input id="pn" required autocomplete="name"></label>
- <label for="ph">رقم الجوال (واتساب)<input id="ph" required inputmode="tel" placeholder="05xxxxxxxx" dir="ltr" style="text-align:right"></label>
+ <label for="ph">رقم الجوال (واتساب)<input id="ph" required inputmode="tel" placeholder="05xxxxxxxx أو +966…" dir="ltr" style="text-align:right"></label>
  <label for="kids">أسماء وأعمار المشاركين (${count})<textarea id="kids" rows="3" required placeholder="مثال: سارة – 10 سنوات"></textarea></label>
  <label for="tr">المواصلات<select id="tr"><option>بدون مواصلات</option><option>أحتاج توصيل من وإلى المنزل</option></select></label>
  <label for="nt">ملاحظات صحية أو غذائية (اختياري)<textarea id="nt" rows="2"></textarea></label>
@@ -144,7 +144,7 @@ const sendHook=it=>{try{const u=window.NAFES_FB&&window.NAFES_FB.hook;if(!u||Str
 const confirmBooking=async btn=>{
  const pn=$("#pn").value.trim(),ph=$("#ph").value.replace(/\s/g,""),kd=$("#kids").value.trim();
  if(!pn||!kd){$("#fmsg").textContent="الرجاء تعبئة الاسم وأسماء المشاركين";return}
- if(!/^05\d{8}$/.test(ph)){$("#fmsg").textContent="رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام";return}
+ if(!/^\d{10,15}$/.test(intl(ph))){$("#fmsg").textContent="رقم الجوال غير صحيح، تأكد منه";return}
  const{ids,sub,sib,cdisc,code,disc,vat,count}=totals(),ref="NF-"+Math.floor(10000+Math.random()*90000);
  const item={ref,at:Date.now(),name:pn.slice(0,80),phone:ph,kids:kd.slice(0,500),tr:$("#tr").value,notes:$("#nt").value.trim().slice(0,400),consent:$("#cs").checked,count,coupon:code,sibDisc:Math.round(sib*100)/100,codeDisc:Math.round(cdisc*100)/100,total:Math.round((sub-disc+vat)*100)/100,status:"new",lines:ids.map(k=>{const r=rawById(k);return{pid:String(r.id),n:String(r.n),a:r.a,count:cart[k],price:num(r.p)}})};
  btn.disabled=true;btn.textContent="جارٍ الحفظ…";
