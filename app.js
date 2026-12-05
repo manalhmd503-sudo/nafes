@@ -268,7 +268,7 @@ $("#quoteBtn").onclick=openQuote;
 
 /* ===== ADMIN ===== */
 const allB=()=>Object.entries(BK).flatMap(([doc,items])=>(Array.isArray(items)?items:[]).map((it,i)=>({...it,doc,i}))).sort((a,b)=>num(b.at)-num(a.at));
-const adminLines=()=>`<div class="note" style="text-align:start">${live?"البيانات محفوظة ومتزامنة لحظيًا.":"وضع العرض: لا توجد قاعدة بيانات متصلة، والتعديلات لا تُحفظ."}</div>`;
+const adminLines=()=>`<div class="note" style="text-align:start">${live?"البيانات محفوظة ومتزامنة لحظيًا.":"وضع العرض: لا توجد قاعدة بيانات متصلة، والتعديلات لا تُحفظ."}${window.fbAuth&&window.fbAuth.email()?` · ${esc(window.fbAuth.email())} <button class="mini" id="fbOut" type="button">تسجيل الخروج</button>`:""}</div>`;
 const kpis=list=>{const act=list.filter(b=>b.status!=="rejected");return [["الحجوزات",act.length],["المشاركون",act.reduce((s,b)=>s+num(b.count),0)],["بانتظار المراجعة",list.filter(b=>(b.status||"new")==="new").length],["إيرادات مؤكدة",sar(list.filter(b=>b.status==="accepted").reduce((s,b)=>s+num(b.total),0))]]};
 const drawOverview=()=>{
  const list=allB(),act=list.filter(b=>b.status!=="rejected");
@@ -330,7 +330,9 @@ const writeCodes=async list=>{CODES=list.map(cleanCode);if(!live){drawAdmin();dr
 const drawAdmin=()=>{
  const box=$("#admBody");if(!box)return;
  document.querySelectorAll(".atab").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
- if(!isAdmin){box.innerHTML=`<div class="empty"><h3>هذه الصفحة للإدارة فقط</h3><p>سجّل الدخول بحساب له صلاحية التعديل على الموقع.</p><a class="btn bl" href="#top">العودة للموقع</a></div>`;return}
+ if(!isAdmin){if(window.fbAuth){box.innerHTML=`<div class="panel" style="max-width:420px;margin:30px auto"><h3>دخول الإدارة</h3><form class="fm" id="lf" onsubmit="return false"><label for="lE">الإيميل<input id="lE" type="email" dir="ltr" autocomplete="username"></label><label for="lP">كلمة المرور<input id="lP" type="password" dir="ltr" autocomplete="current-password"></label><div class="msg no" id="lM"></div><button class="btn bl" id="lB" type="button">دخول</button></form><a class="btn ln" href="#top" style="margin-top:10px">العودة للموقع</a></div>`;
+  $("#lB").onclick=async()=>{const b=$("#lB");b.disabled=true;$("#lM").textContent="";try{await window.fbAuth.login($("#lE").value.trim(),$("#lP").value);location.reload()}catch(e){b.disabled=false;$("#lM").textContent="الإيميل أو كلمة المرور غير صحيحة، أو الحساب ليس من الإدارة."}};return}
+ box.innerHTML=`<div class="empty"><h3>هذه الصفحة للإدارة فقط</h3><p>سجّل الدخول بحساب له صلاحية التعديل على الموقع.</p><a class="btn bl" href="#top">العودة للموقع</a></div>`;return}
  const keep=document.activeElement&&document.activeElement.id;
  box.innerHTML=adminLines()+(tab==="overview"?drawOverview():tab==="bookings"?drawBookings():tab==="programs"?drawPrograms():tab==="codes"?drawCodes():tab==="fin"?drawFin():drawWa());
  if(tab==="wa"){$("#sWa").value=SET.wa;$("#sAcc").value=SET.accept;$("#sAnn").value=SET.announce;$("#sBen").value=num(SET.ben);$("#sRate").value=num(SET.rate)}
@@ -469,7 +471,7 @@ const drawFin=()=>{
  ${ff.pid==="all"?`${c.gen.total?`<tr><td data-l="">إيرادات عامة</td><td></td><td data-l="المبلغ" class="nw">${sar(c.gen.total)}</td><td></td><td class="nw" data-l="الأثر">+ ${sar(c.gen.total)}</td></tr>`:""}<tr><td data-l="">المصاريف التشغيلية</td><td></td><td></td><td data-l="المصروفات" class="nw">${sar(c.op.total)}</td><td class="nw" data-l="الأثر">− ${sar(c.op.total)}</td></tr><tr class="tot"><td data-l="">صافي الربح</td><td></td><td></td><td></td><td data-l="الصافي" class="nw"><b style="color:${c.net<0?"var(--coral)":"var(--blue)"}">${sar(c.net)}</b></td></tr>`:""}
  </tbody></table></div>`:`<p class="note" style="text-align:start">لا توجد حركات مالية في هذه الفترة.</p>`}
  <p class="note" style="text-align:start">إيرادات الحجوزات تُحسب تلقائيًا من الحجوزات المقبولة في الموقع بعد الخصم. أضف أي إيراد آخر (تسجيل خارج الموقع، رعاية…) من زر «+ إيراد».</p></div>
- <div class="panel"><h3>الحركات والفواتير (${ents.length})</h3>${ents.length?`<div class="scroll"><table class="stack"><thead><tr><th>التاريخ</th><th>النوع</th><th>البرنامج</th><th>البند</th><th>المبلغ</th><th>الفاتورة</th><th></th></tr></thead><tbody>${ents.map(e=>`<tr><td data-l="التاريخ" class="nw">${esc(e.date)}</td><td data-l="النوع">${e.kind==="inc"?'<span class="pill" style="--c:#2f8a50">إيراد</span>':'<span class="pill" style="--c:#d4483a">مصروف</span>'}</td><td data-l="البرنامج">${pName(e.pid)}</td><td data-l="البند">${esc(e.cat)}${e.vendor?`<small>${esc(e.vendor)}</small>`:""}${e.note?`<small>${esc(e.note)}</small>`:""}</td><td data-l="المبلغ" class="nw"><b>${sar(e.amt)}</b></td><td data-l="الفاتورة">${e.inv?`<small dir="ltr">#${esc(e.inv)}</small>`:""}${e.file&&e.file.id?`<a class="mini" href="/_blob/${encodeURIComponent(e.file.id)}" target="_blank" rel="noopener">عرض المرفق</a>`:""}</td><td data-l=""><div class="acts"><button class="mini" data-fedit="${esc(e.id)}">تعديل</button><button class="mini del" data-fdel="${esc(e.id)}">حذف</button></div></td></tr>`).join("")}</tbody></table></div>`:`<p class="note" style="text-align:start">لا توجد حركات بعد. ابدأ بإضافة مصروف أو فاتورة.</p>`}</div>`;
+ <div class="panel"><h3>الحركات والفواتير (${ents.length})</h3>${ents.length?`<div class="scroll"><table class="stack"><thead><tr><th>التاريخ</th><th>النوع</th><th>البرنامج</th><th>البند</th><th>المبلغ</th><th>الفاتورة</th><th></th></tr></thead><tbody>${ents.map(e=>`<tr><td data-l="التاريخ" class="nw">${esc(e.date)}</td><td data-l="النوع">${e.kind==="inc"?'<span class="pill" style="--c:#2f8a50">إيراد</span>':'<span class="pill" style="--c:#d4483a">مصروف</span>'}</td><td data-l="البرنامج">${pName(e.pid)}</td><td data-l="البند">${esc(e.cat)}${e.vendor?`<small>${esc(e.vendor)}</small>`:""}${e.note?`<small>${esc(e.note)}</small>`:""}</td><td data-l="المبلغ" class="nw"><b>${sar(e.amt)}</b></td><td data-l="الفاتورة">${e.inv?`<small dir="ltr">#${esc(e.inv)}</small>`:""}${e.file&&(e.file.id||e.file.url)?`<button class="mini" type="button" data-fview="${esc(e.id)}">عرض الفاتورة</button>`:""}</td><td data-l=""><div class="acts"><button class="mini" data-fedit="${esc(e.id)}">تعديل</button><button class="mini del" data-fdel="${esc(e.id)}">حذف</button></div></td></tr>`).join("")}</tbody></table></div>`:`<p class="note" style="text-align:start">لا توجد حركات بعد. ابدأ بإضافة مصروف أو فاتورة.</p>`}</div>`;
 };
 const finForm=(kind,id)=>{
  const e=id?FIN.find(x=>x.id===id):null;kind=e?e.kind:kind;const exp=kind==="exp";const pl=[...P].sort((a,b)=>b.ds-a.ds);
@@ -482,7 +484,7 @@ const finForm=(kind,id)=>{
  <label for="eV">${exp?"المورد / الجهة":"المصدر"} (اختياري)<input id="eV"></label>
  ${exp?`<label for="eI">رقم الفاتورة (اختياري)<input id="eI" dir="ltr"></label>`:""}
  <label class="full" for="eN">ملاحظات (اختياري)<textarea id="eN" rows="2"></textarea></label>
- ${ASSETS?`<label class="full" for="eF">${exp?"صورة الفاتورة":"مرفق"} (صورة أو PDF، اختياري)<input id="eF" type="file" accept="image/*,application/pdf"></label>${e&&e.file&&e.file.id?`<p class="note full" style="margin:0;text-align:start">يوجد مرفق محفوظ: ${esc(e.file.name||"ملف")}. اختر ملفًا جديدًا لاستبداله.</p>`:""}`:""}
+ ${ASSETS?`<label class="full" for="eF">${exp?"صورة الفاتورة":"مرفق"} (${window.fbAuth?"صورة":"صورة أو PDF"}، اختياري)<input id="eF" type="file" accept="${window.fbAuth?"image/*":"image/*,application/pdf"}"></label>${e&&e.file&&e.file.id?`<p class="note full" style="margin:0;text-align:start">يوجد مرفق محفوظ: ${esc(e.file.name||"ملف")}. اختر ملفًا جديدًا لاستبداله.</p>`:""}`:""}
  <div class="msg no full" id="eErr"></div><button class="btn bl full" id="eSave" type="button">حفظ</button></form></div>`;
  const setCats=()=>{const p=$("#eP").value,list=exp?(p==="op"?OPC:EXPC):INC;$("#eC").innerHTML=list.map(x=>`<option>${x}</option>`).join("");if(e&&list.includes(e.cat))$("#eC").value=e.cat};
  $("#eP").value=pid0;if($("#eP").value!==pid0)$("#eP").selectedIndex=0;setCats();$("#eP").onchange=setCats;
@@ -493,7 +495,7 @@ const finForm=(kind,id)=>{
   if(!(amt>0)){$("#eErr").textContent="اكتب المبلغ";return}if(!date){$("#eErr").textContent="اختر التاريخ";return}
   const pid=$("#eP").value,o={kind,pid,pn:pid==="op"||pid==="gen"?"":String((rawById(pid)||{}).n||""),cat:$("#eC").value,amt,date,vendor:$("#eV").value.trim().slice(0,120),inv:$("#eI")?$("#eI").value.trim().slice(0,60):"",note:$("#eN").value.trim().slice(0,400),file:e&&e.file?e.file:null,at:e?num(e.at):Date.now()};
   const btn=$("#eSave");btn.disabled=true;btn.textContent="جارٍ الحفظ…";
-  try{const f=$("#eF")&&$("#eF").files[0];if(f){if(f.size>20*1024*1024)throw{msg:"حجم الملف أكبر من 20 ميجا"};const up=await ASSETS.upload(f);o.file={id:up.id,name:f.name.slice(0,120)}}
+  try{const f=$("#eF")&&$("#eF").files[0];if(f){if(f.size>20*1024*1024)throw{msg:"حجم الملف أكبر من 20 ميجا"};const up=await ASSETS.upload(f);o.file={id:up.id||"",url:up.id?"":String(up.url||""),name:f.name.slice(0,120)}}
    if(!live){const i=FIN.findIndex(x=>x.id===id);const n={...o,id:id||"f"+Date.now()};if(i>=0)FIN[i]=n;else FIN.push(n);closeAll();drawAdmin();toast("وضع العرض: لم يُحفظ");return}
    await db.doc("finance/"+(id||"f"+Date.now().toString(36)+Math.random().toString(36).slice(2,6))).set(o);closeAll();toast("تم الحفظ ✓")}
   catch(err){btn.disabled=false;btn.textContent="حفظ";$("#eErr").textContent=err&&err.msg?err.msg:"تعذّر الحفظ، حاول مرة أخرى."}
@@ -544,6 +546,10 @@ $("#admin").addEventListener("click",async e=>{
  if(f==="stmt")openStmt();
  if(f==="clr"){ff={from:"",to:"",pid:"all"};drawAdmin()}
  if(t.dataset.fedit)finForm(null,t.dataset.fedit);
+ if(t.id==="fbOut"){await window.fbAuth.logout();location.hash="";location.reload()}
+ if(t.dataset.fview){const x=FIN.find(y=>y.id===t.dataset.fview);if(!x||!x.file)return;const src=x.file.id?"/_blob/"+encodeURIComponent(x.file.id):(/^data:image\/(jpeg|png|webp);base64,/.test(x.file.url)?x.file.url:"");const pdf=/\.pdf$/i.test(x.file.name||"");
+  $("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="in" style="grid-column:1/-1"><h3>فاتورة: ${esc(x.cat)} · ${sar(x.amt)}</h3>${pdf&&x.file.id?`<a class="btn bl" href="${src}" target="_blank" rel="noopener">فتح ملف PDF</a>`:src?`<img src="${src}" alt="صورة الفاتورة" style="width:100%;border-radius:12px;border:1px solid var(--line)">`:`<p class="note">المرفق غير متاح.</p>`}</div>`;
+  $("#modal").classList.add("on");$("#ov").classList.add("on");$("#mx").onclick=closeAll}
  if(t.dataset.fdel){if(!t.dataset.arm){t.dataset.arm=1;t.textContent="تأكيد الحذف؟";return}const id=t.dataset.fdel;if(!live){FIN=FIN.filter(x=>x.id!==id);drawAdmin();return}try{await db.doc("finance/"+id).delete();toast("تم الحذف")}catch(err){toast("تعذّر الحذف")}}
 });
 $("#admin").addEventListener("change",e=>{const id=e.target.id;if(id==="ffFrom"){ff.from=e.target.value;drawAdmin()}if(id==="ffTo"){ff.to=e.target.value;drawAdmin()}if(id==="ffP"){ff.pid=e.target.value;drawAdmin()}});

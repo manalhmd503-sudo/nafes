@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // اكتب إيميلات الإدارة هنا بنفس ما هي في firebase-config.js
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email != null
+        && request.auth.token.email.lower() in ['admin@example.com'];
+    }
+    function own(uid) { return request.auth != null && request.auth.uid == uid; }
+
+    match /programs/{id}  { allow read: if true;  allow write: if isAdmin(); }
+    match /settings/{id}  { allow read: if true;  allow write: if isAdmin(); }
+    match /bookings/{uid} { allow read, write: if isAdmin() || own(uid); }
+    match /ratings/{uid}  { allow read: if true;  allow write: if isAdmin() || own(uid); }
+    match /finance/{id}   { allow read, write: if isAdmin(); }
+  }
+}

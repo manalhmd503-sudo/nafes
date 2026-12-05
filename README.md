@@ -16,3 +16,13 @@
 البيانات (البرامج، الحجوزات، التقييمات، أكواد الخصم، المالية، الإعدادات) محفوظة في قاعدة بيانات منصة Claude،
 والموقع يقرأها عبر `window.claude`. لذلك تعمل هذه الميزات فقط عند فتح الموقع من رابطه على claude.ai.
 إذا فُتح الموقع من استضافة أخرى (مثل GitHub Pages) يظهر التصميم فقط، وتظهر رسالة «تعذّر تحميل البرامج».
+
+## التشغيل على GitHub Pages مع Firebase
+1. في Firebase: أنشئ مشروعًا، وفعّل **Firestore** و**Authentication** (Anonymous + Email/Password).
+2. أنشئ حسابات الإدارة من Authentication ← Users ← Add user.
+3. الصق `firebaseConfig` وإيميلات الإدارة في `firebase-config.js`.
+4. انسخ محتوى `firestore.rules` إلى Firestore ← Rules، واكتب فيه نفس إيميلات الإدارة، واضغط Publish.
+5. في GitHub: Settings ← Pages ← Deploy from a branch ← `main` / `root`.
+6. أول دخول للإدارة من `رابط-الموقع/#admin` ينقل البرامج والإعدادات من مجلد `data` إلى Firebase تلقائيًا.
+
+صور الفواتير تُصغَّر وتُحفظ داخل Firestore (لا تحتاج خطة Blaze).
