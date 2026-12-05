@@ -12,7 +12,8 @@ const MESSAGE = (b) =>
 // =====================
 
 const env = {};
-if (fs.existsSync('.env')) fs.readFileSync('.env', 'utf8').split(/\r?\n/).forEach(l => { const m = l.match(/^\s*([A-Z_]+)\s*=\s*(.+?)\s*$/); if (m) env[m[1]] = m[2]; });
+const CFG = fs.existsSync('config.txt') ? 'config.txt' : '.env';
+if (fs.existsSync(CFG)) fs.readFileSync(CFG, 'utf8').split(/\r?\n/).forEach(l => { const m = l.match(/^\s*([A-Z_]+)\s*=\s*(.+?)\s*$/); if (m) env[m[1]] = m[2]; });
 const HOOK = env.HOOK_URL, KEY = env.SENDER_KEY;
 if (!HOOK || !KEY || HOOK.includes('رابط_') ) { console.error('عبّي HOOK_URL و SENDER_KEY في ملف .env'); process.exit(1); }
 
