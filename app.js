@@ -195,9 +195,9 @@ const confirmBooking=async btn=>{
   else{mine=[...mine,item];S("nf_mine",mine)}
  }catch(e){btn.disabled=false;btn.textContent="تأكيد الحجز";$("#pmsg2").textContent=e&&e.msg?e.msg:"تعذّر حفظ الحجز، حاول مرة أخرى.";return}
  sendHook(item);
- $("#dt").textContent="تم استلام الحجز";
+ $("#dt").textContent="تم تأكيد الحجز";
  const ok=document.createElement("div");ok.className="empty";
- ok.innerHTML=`<h3 style="color:var(--mint);font-size:26px">تم استلام حجزك ✓</h3><p>رقم الطلب</p><b class="amt" dir="ltr">${ref}</b><p>${window.NAFES_FB&&window.NAFES_FB.hook?"أرسلنا لك رسالة الحجز على واتساب على رقم ولي الأمر.":"ستصلك رسالة الحجز على واتساب."} نراجع التحويل ونأكد لك القبول.</p><a class="btn wa-b" target="_blank" rel="noopener" href="${esc(waLink(SET.wa,"السلام عليكم، سجّلت حجز رقم "+ref+" وحوّلت الرسوم."))}">تواصل معنا على واتساب</a>`;
+ ok.innerHTML=`<h3 style="color:var(--mint);font-size:26px">تم تأكيد الحجز ✓</h3><p>رقم الطلب</p><b class="amt" dir="ltr">${ref}</b><p>${window.NAFES_FB&&window.NAFES_FB.hook?"أرسلنا لك رسالة الحجز على واتساب على رقم ولي الأمر.":"ستصلك رسالة الحجز على واتساب."}</p><a class="btn wa-b" target="_blank" rel="noopener" href="${esc(waLink(SET.wa,"السلام عليكم، سجّلت حجز رقم "+ref+" وحوّلت الرسوم."))}">تواصل معنا على واتساب</a>`;
  $("#items").replaceChildren(ok);$("#foot").innerHTML="";cart={};coupon=null;STU=[];BK_INFO={};S("nf_cart",cart);$("#cartN").textContent=0;$("#cartN2").textContent=0;
 };
 const startBooking=(id,n=1)=>{const p=byId(id);if(!p||p.ended||p.left<=0)return;if(!cart[id])cart[id]=Math.min(p.left,n);else if(n>cart[id])cart[id]=Math.min(p.left,n);S("nf_cart",cart);
