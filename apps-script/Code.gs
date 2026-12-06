@@ -99,7 +99,7 @@ function doGet(e) {
   if (last > 1) {
     const v = sh.getRange(2, 1, last - 1, HEAD.length).getValues();
     for (let i = 0; i < v.length && list.length < 20; i++) {
-      if (v[i][HEAD.length - 1] === PENDING) list.push({ ref: v[i][0], name: v[i][2], phone: normPhone_(v[i][3]), programs: v[i][4], total: v[i][7] });
+      if (v[i][HEAD.length - 1] === PENDING) list.push({ ref: v[i][0], name: v[i][2], phone: normPhone_(v[i][3]), programs: v[i][4], kids: v[i][5], total: v[i][7] });
     }
   }
   return ContentService.createTextOutput(JSON.stringify(list)).setMimeType(ContentService.MimeType.JSON);
