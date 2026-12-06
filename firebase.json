@@ -4,10 +4,17 @@
     "ignore": [
       "firebase.json",
       "firestore.rules",
-      "README.md",
+      "**/*.md",
+      ".git/**",
       ".github/**",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "wa-sender/**",
+      "apps-script/**",
+      "docs/**",
+      "Code.gs",
+      "**/*.bat",
+      "**/*.gs"
     ],
     "headers": [
       {
