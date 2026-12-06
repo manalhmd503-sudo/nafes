@@ -127,7 +127,7 @@ $("#favBtn").onclick=()=>{setF("fav","all");document.getElementById("programs").
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAll()});
 /* إرسال نسخة من الحجز إلى Google Sheet + واتساب (اختياري: يعمل فقط إذا وُضع hook في firebase-config.js) */
 const sendHook=it=>{try{const u=window.NAFES_FB&&window.NAFES_FB.hook;if(!u||String(it.ref).indexOf("NF-")!==0)return;
- fetch(u,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({ref:it.ref,at:it.at,name:it.name,phone:intl(it.phone),kids:it.kids,count:it.count,total:it.total,tr:it.tr||"",notes:it.notes||"",programs:(it.lines||[]).map(l=>l.n+" ×"+l.count).join("، ")})}).catch(()=>{})}catch(e){}};
+ fetch(u,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({ref:it.ref,at:it.at,name:it.name,phone:intl(it.phone),kids:it.kids,count:it.count,total:it.total,tr:it.tr||"",notes:it.notes||"",consent:it.consent===true,programs:(it.lines||[]).map(l=>l.n+" ×"+l.count).join("، ")})}).catch(()=>{})}catch(e){}};
 /* ===== booking form: students → payment → receipt ===== */
 let STU=[],BK_INFO={},PAY=null;
 const yrs=n=>n+(n>=3&&n<=10?" سنوات":" سنة");

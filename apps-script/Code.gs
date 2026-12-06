@@ -12,6 +12,8 @@
 const SHEET_ID = '';
 const SHEET = 'الحجوزات';
 const PENDING = 'بانتظار الإرسال';
+const CUST = 'العملاء', CHEAD = ['الجوال', 'الاسم', 'الحالة', 'المصدر', 'التاريخ'];   // الحالة: فعّال أو متوقف
+const ADS = 'الإعلانات', AHEAD = ['التاريخ', 'النص', 'اسم الصورة', 'الحالة', 'التقدم'];   // الحالة: اكتب «جاهز» ليبدأ الإرسال
 const HEAD = ['رقم الحجز', 'الوقت', 'ولي الأمر', 'الجوال', 'البرامج', 'المشاركون', 'عدد', 'الإجمالي', 'ملاحظات', 'حالة واتساب'];
 
 function doPost(e) {
@@ -20,6 +22,8 @@ function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents);
     if (d.action === 'mark') return mark_(d);
+    if (d.action === 'adstatus') return adStatus_(d);
+    if (d.action === 'optout') return optOut_(d);
     d.phone = normPhone_(d.phone);
     if (!/^NF-\d{5}$/.test(d.ref || '') || !/^\d{10,15}$/.test(d.phone)) return out('bad');
     const sh = sheet_();
@@ -30,6 +34,7 @@ function doPost(e) {
       d.ref, new Date(d.at || Date.now()), clip(d.name, 80), "'" + d.phone, clip(d.programs, 300),
       clip(d.kids, 500), Number(d.count) || 0, Number(d.total) || 0, clip((d.tr ? d.tr + ' ' : '') + (d.notes || ''), 400), 'جارٍ الإرسال'
     ]]);
+    if (d.consent === true) addCustomer_(d.phone, d.name, 'حجز');
     sh.getRange(row, HEAD.length).setValue(sendWa_(d));  // بدون مفاتيح Meta يبقى الصف «بانتظار الإرسال» ليرسله برنامج wa-sender
     return out('ok');
   } catch (err) {
@@ -95,6 +100,8 @@ function keyOk_(k) { const s = PropertiesService.getScriptProperties().getProper
 
 function doGet(e) {
   if (!e || !e.parameter || !keyOk_(e.parameter.key)) return out('no');
+  if (e.parameter.action === 'ads') return json_(pendingAds_());
+  if (e.parameter.action === 'customers') return json_(customers_());
   const sh = sheet_(), last = sh.getLastRow(), list = [];
   if (last > 1) {
     const v = sh.getRange(2, 1, last - 1, HEAD.length).getValues();
@@ -112,5 +119,66 @@ function mark_(d) {
   const refs = sh.getRange(2, 1, last - 1, 1).getValues().flat(), i = refs.indexOf(d.ref);
   if (i < 0) return out('none');
   sh.getRange(i + 2, HEAD.length).setValue(clip(d.status, 100));
+  return out('ok');
+}
+
+/* ===== العملاء والإعلانات ===== */
+function tab_(name, head) {
+  const ss = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold'); sh.setFrozenRows(1); sh.setRightToLeft(true); }
+  return sh;
+}
+const json_ = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+
+/** العملاء الفعّالون: كل صف في تبويب «العملاء» حالته ليست «متوقف». الصق الأرقام بأي صيغة */
+function customers_() {
+  const sh = tab_(CUST, CHEAD), last = sh.getLastRow(), seen = {}, list = [];
+  if (last < 2) return list;
+  sh.getRange(2, 1, last - 1, CHEAD.length).getValues().forEach(r => {
+    const ph = normPhone_(r[0]);
+    if (!/^\d{10,15}$/.test(ph) || seen[ph]) return;
+    seen[ph] = 1;
+    if (String(r[2]).trim() === 'متوقف') return;
+    list.push({ phone: ph, name: clip(r[1], 60) });
+  });
+  return list;
+}
+
+function addCustomer_(phone, name, src) {
+  const sh = tab_(CUST, CHEAD), last = sh.getLastRow();
+  const have = last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().flat().map(normPhone_) : [];
+  if (have.indexOf(phone) >= 0) return;
+  sh.getRange(last + 1, 1, 1, CHEAD.length).setValues([["'" + phone, clip(name, 60), 'فعّال', src, new Date()]]);
+}
+
+function pendingAds_() {
+  const sh = tab_(ADS, AHEAD), last = sh.getLastRow(), list = [];
+  if (last < 2) return list;
+  sh.getRange(2, 1, last - 1, AHEAD.length).getValues().forEach((r, i) => {
+    if (String(r[3]).trim() === 'جاهز' && String(r[1]).trim()) list.push({ row: i + 2, text: String(r[1]), image: String(r[2] || '').trim() });
+  });
+  return list.slice(0, 3);
+}
+
+function adStatus_(d) {
+  if (!keyOk_(d.key)) return out('no');
+  const sh = tab_(ADS, AHEAD), row = Number(d.row);
+  if (!(row >= 2 && row <= sh.getLastRow())) return out('none');
+  sh.getRange(row, 4).setValue(clip(d.status, 60));
+  if (d.progress != null) sh.getRange(row, 5).setValue(clip(d.progress, 200));
+  return out('ok');
+}
+
+/** رد العميل بكلمة «إيقاف» يوقف الإعلانات عنه (الصف يبقى لكن حالته «متوقف») */
+function optOut_(d) {
+  if (!keyOk_(d.key)) return out('no');
+  const ph = normPhone_(d.phone);
+  if (!/^\d{10,15}$/.test(ph)) return out('bad');
+  const sh = tab_(CUST, CHEAD), last = sh.getLastRow();
+  const phones = last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().flat().map(normPhone_) : [];
+  const i = phones.indexOf(ph);
+  if (i >= 0) sh.getRange(i + 2, 3).setValue('متوقف');
+  else sh.getRange(last + 1, 1, 1, CHEAD.length).setValues([["'" + ph, '', 'متوقف', 'طلب الإيقاف', new Date()]]);
   return out('ok');
 }

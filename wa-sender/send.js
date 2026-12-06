@@ -1,12 +1,15 @@
 // نافس: إرسال رسائل تأكيد الحجز عبر واتساب ويب (غير رسمي، على مسؤوليتك)
 // يقرأ الحجوزات «بانتظار الإرسال» من الشيت ويرسل لكل عميل رسالة واحدة بعد حجزه.
 const fs = require('fs');
-const { Client, LocalAuth } = require('whatsapp-web.js');
+const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 const qrcode = require('qrcode-terminal');
 
 // ===== الإعدادات =====
 const POLL_SECONDS = 45;          // كل كم ثانية يفحص الشيت
 const MY_NUMBER = '966540440268'; // رقم المؤسسة: ينبّه البرنامج إذا الرقم المربوط غيره
+const ADS_DIR = 'ads';            // مجلد صور الإعلانات (بجانب هذا الملف)
+const AD_GAP = [6, 15];           // فاصل عشوائي بين رسائل الإعلان بالثواني (0,0 لإلغائه)
+const AD_FOOTER = '\n\nلإيقاف الرسائل أرسل: إيقاف';
 // يحذف عمر الطالب من الاسم (مثال: «تركي – 11» تصير «تركي»)
 const cleanKids = (k) => String(k || '').split(/[،,\n]+/).map(s => s
   .replace(/[٠-٩۰-۹]/g, c => String(c.charCodeAt(0) - (c.charCodeAt(0) >= 0x6F0 ? 0x6F0 : 0x660)))
@@ -42,19 +45,66 @@ const client = new Client({ authStrategy: new LocalAuth(), puppeteer: { headless
 client.on('qr', q => { console.log('امسح الرمز من واتساب > الأجهزة المرتبطة:'); qrcode.generate(q, { small: true }); });
 client.on('disconnected', r => { console.log('انقطع الاتصال:', r); process.exit(1); });
 
+const getJson = async (action) => { const r = await fetch(HOOK + '?key=' + encodeURIComponent(KEY) + '&action=' + action, { redirect: 'follow' }); try { return JSON.parse(await r.text()); } catch (e) { return []; } };
+const post = (o) => fetch(HOOK, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: KEY, ...o }) }).catch(() => {});
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+async function handleBookings() {
+  for (const b of await pending()) {
+    try {
+      const id = await client.getNumberId(normPhone(b.phone));
+      if (!id) { await mark(b.ref, 'الرقم ليس على واتساب'); continue; }
+      await client.sendMessage(id._serialized, MESSAGE(b));
+      await mark(b.ref, 'أُرسلت'); console.log('أُرسلت', b.ref);
+    } catch (e) { console.log('فشل', b.ref, e.message); await mark(b.ref, 'فشل: ' + String(e.message).slice(0, 60)); }
+  }
+}
+
+// الإعلانات: أضف صفًا في تبويب «الإعلانات» واكتب في خانة الحالة «جاهز». يُرسل لكل «العملاء» الفعّالين
+async function handleAds() {
+  for (const ad of await getJson('ads')) {
+    const imgPath = ad.image ? require('path').join(ADS_DIR, ad.image) : null;
+    if (imgPath && !fs.existsSync(imgPath)) { await post({ action: 'adstatus', row: ad.row, status: 'الصورة غير موجودة', progress: ad.image }); continue; }
+    const media = imgPath ? MessageMedia.fromFilePath(imgPath) : null;
+    const log = 'ad_sent_' + ad.row + '.txt';
+    const done = new Set(fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split(/\r?\n/).filter(Boolean) : []);
+    const all = await getJson('customers'), todo = all.filter(c => !done.has(c.phone));
+    let ok = done.size, bad = 0;
+    await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
+    for (const c of todo) {
+      await handleBookings();
+      try {
+        const id = await client.getNumberId(c.phone);
+        if (!id) { bad++; fs.appendFileSync(log, c.phone + '\n'); continue; }
+        const text = ad.text.replace(/\{الاسم\}/g, c.name || '').trim() + AD_FOOTER;
+        if (media) await client.sendMessage(id._serialized, media, { caption: text }); else await client.sendMessage(id._serialized, text);
+        ok++; fs.appendFileSync(log, c.phone + '\n');
+      } catch (e) { bad++; console.log('فشل', c.phone, e.message); }
+      if ((ok + bad) % 10 === 0) await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
+      await sleep((AD_GAP[0] + Math.random() * (AD_GAP[1] - AD_GAP[0])) * 1000);
+    }
+    await post({ action: 'adstatus', row: ad.row, status: 'تم', progress: 'أُرسل ' + ok + ' | تعذّر ' + bad });
+    console.log('انتهى الإعلان في الصف', ad.row, 'أُرسل', ok, 'تعذّر', bad);
+  }
+}
+
+// أي عميل يرد بكلمة «إيقاف» نوقف عنه الإعلانات
+client.on('message', async (m) => {
+  try {
+    if (m.fromMe || m.isGroupMsg || !/^\s*(إيقاف|ايقاف|توقف|stop|unsubscribe)\s*$/i.test(m.body || '')) return;
+    let num = ''; try { num = (await m.getContact()).number; } catch (e) {}
+    num = normPhone(num || String(m.from).split('@')[0]);
+    await post({ action: 'optout', phone: num });
+    await m.reply('تم إيقاف الرسائل الإعلانية عنكم. شكرًا لكم.');
+    console.log('طلب إيقاف من', num);
+  } catch (e) { console.log('خطأ في الإيقاف:', e.message); }
+});
+
 let busy = false;
 async function cycle() {
   if (busy) return; busy = true;
-  try {
-    for (const b of await pending()) {
-      try {
-        const id = await client.getNumberId(normPhone(b.phone));
-        if (!id) { await mark(b.ref, 'الرقم ليس على واتساب'); continue; }
-        await client.sendMessage(id._serialized, MESSAGE(b));
-        await mark(b.ref, 'أُرسلت'); console.log('أُرسلت', b.ref);
-      } catch (e) { console.log('فشل', b.ref, e.message); await mark(b.ref, 'فشل: ' + String(e.message).slice(0, 60)); }
-    }
-  } catch (e) { console.log('خطأ:', e.message); } finally { busy = false; }
+  try { await handleBookings(); await handleAds(); }
+  catch (e) { console.log('خطأ:', e.message); } finally { busy = false; }
 }
-client.on('ready', () => { const me = client.info && client.info.wid && client.info.wid.user; if (me !== MY_NUMBER) console.log('تنبيه: الرقم المربوط (' + me + ') ليس رقم المؤسسة ' + MY_NUMBER); console.log('جاهز. يفحص الحجوزات كل', POLL_SECONDS, 'ثانية'); cycle(); setInterval(cycle, POLL_SECONDS * 1000); });
+client.on('ready', () => { const me = client.info && client.info.wid && client.info.wid.user; if (me !== MY_NUMBER) console.log('تنبيه: الرقم المربوط (' + me + ') ليس رقم المؤسسة ' + MY_NUMBER); fs.mkdirSync(ADS_DIR, { recursive: true }); console.log('جاهز. يفحص الحجوزات والإعلانات كل', POLL_SECONDS, 'ثانية'); cycle(); setInterval(cycle, POLL_SECONDS * 1000); });
 client.initialize();
