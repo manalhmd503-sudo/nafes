@@ -34,7 +34,7 @@ function doPost(e) {
       d.ref, new Date(d.at || Date.now()), clip(d.name, 80), "'" + d.phone, clip(d.programs, 300),
       clip(d.kids, 500), Number(d.count) || 0, Number(d.total) || 0, clip((d.tr ? d.tr + ' ' : '') + (d.notes || ''), 400), 'جارٍ الإرسال'
     ]]);
-    if (d.consent === true) addCustomer_(d.phone, d.name, 'حجز');
+    addCustomer_(d.phone, d.name, 'حجز');   // أي عميل حجز يُضاف لقائمة العملاء
     sh.getRange(row, HEAD.length).setValue(sendWa_(d));  // بدون مفاتيح Meta يبقى الصف «بانتظار الإرسال» ليرسله برنامج wa-sender
     return out('ok');
   } catch (err) {
