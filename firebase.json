@@ -45,7 +45,8 @@
         ]
       }
     ],
-    "site": "nafes-sa"
+    "site": "nafes-sa",
+    "cleanUrls": true
   },
   "firestore": {
     "rules": "firestore.rules"

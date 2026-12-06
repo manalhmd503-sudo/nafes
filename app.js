@@ -122,6 +122,8 @@ const drawCart=()=>{
 };
 const openCart=()=>{drawCart();$("#drawer").classList.add("on");$("#ov").classList.add("on")};
 const closeAll=()=>["#drawer","#ov","#modal"].forEach(s=>$(s).classList.remove("on"));
+const openMine=()=>{$("#dt").textContent="حجوزاتي السابقة";$("#items").innerHTML=mineHtml().replace(/^<h4 class="sub">[^<]*<\/h4>/,"")||`<div class="empty">ما فيه حجوزات سابقة على هذا الجهاز<br><br><button class="btn bl" id="goShop">تصفّح البرامج</button></div>`;$("#foot").innerHTML="";$("#drawer").classList.add("on");$("#ov").classList.add("on")};
+document.addEventListener("click",e=>{const m=e.target.closest("[data-mine]");if(m){e.preventDefault();openMine()}});
 $("#cartBtn").onclick=openCart;$("#closeCart").onclick=closeAll;$("#ov").onclick=closeAll;
 $("#favBtn").onclick=()=>{setF("fav","all");document.getElementById("programs").scrollIntoView()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAll()});
