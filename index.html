@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="light only">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1b75bb">
 <title>نافس للترفيه</title>
@@ -14,8 +15,8 @@
    COLOUR from the Nafes logo: white ground, logo blue #1b75bb dominant, teal #117a8b, leaf green #5cbf6e, orange #f7931e accent; big fields are soft tints for easy reading on phones
    TYPE Baloo Bhaijaan 2 for headings and logo + IBM Plex Sans Arabic for text
    LAYOUT laptop: sticky header, full-width banner, audience tabs, type circles, 4-col program grid; phone: 2-col grid, drawer full-width */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1a22);--ink:light-dark(#17344a,#e8f1f6);--mute:light-dark(#587083,#9fb4c2);--card:light-dark(#ffffff,#13232e);--soft:light-dark(#f2f8fb,#18303d);--line:light-dark(#e0ebf1,#25404f);--blue:light-dark(#1b75bb,#5aa8e0);--teal:light-dark(#117a8b,#4fb8c8);--sun:#f7931e;--coral:light-dark(#d4483a,#f07a6c);--mint:light-dark(#2f8a50,#6fcf8a);--t1:light-dark(#e6f2fa,#143042);--t2:light-dark(#fff1e2,#3a2a18);--t3:light-dark(#e7f6ec,#173626);--t4:light-dark(#e3f4f6,#12343a);--g1:light-dark(#c6e1f3,#1b4560);--g2:light-dark(#ffd9ad,#5a3c1c);--g3:light-dark(#c3e8cf,#1f4d33)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light only;--bg:light-dark(#ffffff,#0e1a22);--ink:light-dark(#17344a,#e8f1f6);--mute:light-dark(#587083,#9fb4c2);--card:light-dark(#ffffff,#13232e);--soft:light-dark(#f2f8fb,#18303d);--line:light-dark(#e0ebf1,#25404f);--blue:light-dark(#1b75bb,#5aa8e0);--teal:light-dark(#117a8b,#4fb8c8);--sun:#f7931e;--coral:light-dark(#d4483a,#f07a6c);--mint:light-dark(#2f8a50,#6fcf8a);--t1:light-dark(#e6f2fa,#143042);--t2:light-dark(#fff1e2,#3a2a18);--t3:light-dark(#e7f6ec,#173626);--t4:light-dark(#e3f4f6,#12343a);--g1:light-dark(#c6e1f3,#1b4560);--g2:light-dark(#ffd9ad,#5a3c1c);--g3:light-dark(#c3e8cf,#1f4d33)}
+:root,:root[data-theme]{color-scheme:light only}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:130px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
@@ -441,8 +442,8 @@ td small{display:block;color:var(--mute);font-size:13px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261206k"></script>
-<script src="fb.js?v=20261206k"></script>
-<script src="app.js?v=20261206k"></script>
+<script src="firebase-config.js?v=20261206l"></script>
+<script src="fb.js?v=20261206l"></script>
+<script src="app.js?v=20261206l"></script>
 </body>
 </html>
