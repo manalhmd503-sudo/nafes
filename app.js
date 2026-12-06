@@ -12,7 +12,7 @@ const SAMPLE=[
  {id:"p4",n:"نادي الفنون والتصميم",a:"girls",t:"art",age:"10 – 15",d:"تبدأ 12 يناير 2027",ds:20270112,len:"6 جلسات · ساعتان",loc:"الرياض – حي الملقا",p:520,o:600,seat:18,left:7,x:"رسم وتلوين وتصميم رقمي، تختتم بمعرض صغير لأعمال المشاركات.",inc:["أدوات الرسم","معرض ختامي"]},
  {id:"p5",n:"اليوم العائلي الترفيهي",a:"prim",t:"trip",age:"لكل الأعمار",d:"السبت 16 يناير 2027",ds:20270116,len:"يوم واحد · 3م – 9م",loc:"الرياض – منتزه الثمامة",p:150,seat:200,left:86,unit:"للفرد",x:"مسابقات عائلية، ألعاب للأطفال، ركن رسم، وعشاء خفيف في الهواء الطلق.",inc:["العشاء","الألعاب والمسابقات"]}
 ];
-const DEF_SET={bank:{name:"مصرف الراجحي",holder:"مؤسسة نافس الترفيه",acc:"296000010006085265989",iban:"SA6780000296608015265989"},ben:325,rate:4.9,wa:"966540440268",accept:"أهلًا {الاسم}، تم قبول حجزك رقم {الرقم} في {البرنامج} ({الموعد}). عدد المشاركين: {العدد}. نشوفكم على خير — نافس للترفيه",announce:"السلام عليكم {الاسم}، يسعدنا نعلن عن برنامج {البرنامج}، الفئة: {الفئة} ({العمر})، الموعد: {الموعد}، الرسوم: {السعر}. المقاعد محدودة، للحجز تواصل معنا. نافس للترفيه"};
+const DEF_SET={bank:{name:"مصرف الراجحي",holder:"مؤسسة نافس الترفيه",acc:"296000010006085265989",iban:"SA6780000296608015265989",qr:"qr-bank.webp"},ben:325,rate:4.9,wa:"966540440268",accept:"أهلًا {الاسم}، تم قبول حجزك رقم {الرقم} في {البرنامج} ({الموعد}). عدد المشاركين: {العدد}. نشوفكم على خير — نافس للترفيه",announce:"السلام عليكم {الاسم}، يسعدنا نعلن عن برنامج {البرنامج}، الفئة: {الفئة} ({العمر})، الموعد: {الموعد}، الرسوم: {السعر}. المقاعد محدودة، للحجز تواصل معنا. نافس للترفيه"};
 
 /* ===== helpers ===== */
 const $=s=>document.querySelector(s);
@@ -168,13 +168,13 @@ const validInfo=()=>{readForm();
  if(!String(BK_INFO.dist||"").trim())return"اكتب الحي السكني";
  for(const k of cartPids()){const p=byId(k);if(cart[k]>p.left)return"المقاعد المتبقية في "+p.n+" "+p.left+" فقط"}
  return""};
-const bankRow=(l,v,cp)=>v?`<div class="bk"><span>${l}</span><b dir="${cp?"ltr":"auto"}">${esc(v)}</b>${cp?`<button type="button" class="mini cpy" data-cp="${esc(v)}">نسخ</button>`:""}</div>`:"";
+const bankRow=(l,v)=>v?`<div class="bk"><div><span>${l}</span><b dir="ltr">${esc(v)}</b></div><button type="button" class="mini cpy" data-cp="${esc(v)}">نسخ</button></div>`:"";
 const drawPay=()=>{
- const{sub,disc}=totals(),B=(SET.bank&&(SET.bank.iban||SET.bank.acc))?SET.bank:DEF_SET.bank,has=B.iban||B.acc;
+ const{sub,disc}=totals(),B=(SET.bank&&(SET.bank.iban||SET.bank.acc))?SET.bank:DEF_SET.bank,has=B.iban||B.acc,qr=B.qr===undefined?DEF_SET.bank.qr:B.qr;
  $("#dt").textContent="تحويل الرسوم";
- $("#items").innerHTML=`<div class="pay-box"><p style="margin:0">لتأكيد الحجز يرجى تحويل الرسوم</p><b class="amt">${sar(sub-disc)}</b></div>
- ${has?`<div class="bank">${bankRow("البنك",B.name)}${bankRow("اسم المستفيد",B.holder)}${bankRow("رقم الحساب",B.acc,1)}${bankRow("الآيبان",B.iban,1)}</div>`:`<p class="note" style="text-align:start">بيانات الحساب البنكي تُضاف قريبًا. للاستفسار تواصل معنا على واتساب.</p>`}
- <label class="up" for="rcpt"><span>صورة الشاشة عند التحويل، أرفقها هنا</span><input id="rcpt" type="file" accept="image/*"><img id="rprev" alt="" hidden></label>
+ $("#items").innerHTML=`<div class="pay-card"><div class="pay-top"><div><p>لتأكيد الحجز يرجى تحويل الرسوم</p><b class="amt">${sar(sub-disc)}</b>${has?`<small>${esc([B.name,B.holder].filter(Boolean).join(" · "))}</small>`:""}</div>${has&&qr?`<img class="qr" src="${esc(qr)}" alt="باركود الحساب البنكي">`:""}</div>
+ ${has?`<div class="bank">${bankRow("رقم الحساب",B.acc)}${bankRow("الآيبان",B.iban)}</div>`:`<p class="note" style="text-align:start;margin:8px 0 0">بيانات الحساب البنكي تُضاف قريبًا. للاستفسار تواصل معنا على واتساب.</p>`}
+ <label class="up" for="rcpt"><span>صورة الشاشة عند التحويل، أرفقها هنا</span><input id="rcpt" type="file" accept="image/*"><img id="rprev" alt="" hidden></label></div>
  <div class="msg no" id="pmsg2"></div>`;
  $("#foot").innerHTML=`<button class="btn" id="finalBook" disabled>تأكيد الحجز</button><button class="btn ln" id="backInfo">رجوع لتعديل المعلومات</button>`;
  $("#rcpt").onchange=()=>{const f=$("#rcpt").files[0];$("#finalBook").disabled=!f;if(f){const u=URL.createObjectURL(f);$("#rprev").src=u;$("#rprev").hidden=false}};
