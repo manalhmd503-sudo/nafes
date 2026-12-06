@@ -7,10 +7,13 @@ const qrcode = require('qrcode-terminal');
 // ===== الإعدادات =====
 const POLL_SECONDS = 45;          // كل كم ثانية يفحص الشيت
 const MY_NUMBER = '966540440268'; // رقم المؤسسة: ينبّه البرنامج إذا الرقم المربوط غيره
-// أسماء الطلاب فقط بدون العمر أو البرنامج
-const kidNames = (k) => String(k || '').split(/\n|،|,/).map(x => x.split(/\s[–-]\s|\s\(/)[0].trim()).filter(Boolean).join(' و ');
+// يحذف عمر الطالب من الاسم (مثال: «تركي – 11» تصير «تركي»)
+const cleanKids = (k) => String(k || '').split(/[،,\n]+/).map(s => s
+  .replace(/[٠-٩۰-۹]/g, c => String(c.charCodeAt(0) - (c.charCodeAt(0) >= 0x6F0 ? 0x6F0 : 0x660)))
+  .replace(/[\(\[]?\s*\d+\s*(سنة|سنوات|سنه|عام|أعوام|years?|yrs?)?\s*[\)\]]?/gi, ' ')
+  .replace(/\s*[-–—:]+\s*$/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' و ');
 const MESSAGE = (b) =>
-  `السلام عليكم ولي أمر الطالب ${kidNames(b.kids) || b.name}\nتم تأكيد الحجز رقم ${b.ref} في ${b.programs}\nنسأل الله أن ينفع به ويبلغ ابنكم ما تتمنون.\n\nنافس للترفيه...نبني قيم ونصنع أثر`;
+  `السلام عليكم ولي أمر الطالب ${cleanKids(b.kids) || b.name}\nتم تأكيد الحجز رقم ${b.ref} في ${b.programs}\nنسأل الله أن ينفع به ويبلغ ابنكم ما تتمنون.\n\nنافس للترفيه...نبني قيم ونصنع أثر`;
 // =====================
 
 const env = {};
