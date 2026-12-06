@@ -21,7 +21,7 @@ if not exist node_modules (
 :run
 echo.
 echo Starting. When a QR code appears, scan it from WhatsApp ^> Linked devices.
-node send.js
+node send.js 2>error.txt
 echo Stopped. Restarting in 10 seconds. Close this window to quit.
 timeout /t 10 /nobreak >nul
 goto run

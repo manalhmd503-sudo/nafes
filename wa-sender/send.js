@@ -28,7 +28,12 @@ const normPhone = (p) => {
 const pending = async () => { const r = await fetch(HOOK + '?key=' + encodeURIComponent(KEY), { redirect: 'follow' }); const t = await r.text(); try { return JSON.parse(t); } catch (e) { console.log('ردّ غير متوقع من السكربت'); return []; } };
 const mark = (ref, status) => fetch(HOOK, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'mark', key: KEY, ref, status }) }).catch(() => {});
 
-const client = new Client({ authStrategy: new LocalAuth(), puppeteer: { headless: true, args: ['--no-sandbox'] } });
+// نستخدم Chrome أو Edge المثبّت على الجهاز بدل تنزيل متصفح جديد
+const BROWSERS = [process.env.CHROME_PATH, 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe', process.env.LOCALAPPDATA + '\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'];
+const exe = BROWSERS.find(x => x && fs.existsSync(x));
+if (!exe) { console.error('ما لقيت Chrome أو Edge على الجهاز'); process.exit(1); }
+console.log('المتصفح:', exe);
+const client = new Client({ authStrategy: new LocalAuth(), puppeteer: { headless: true, executablePath: exe, args: ['--no-sandbox'] } });
 client.on('qr', q => { console.log('امسح الرمز من واتساب > الأجهزة المرتبطة:'); qrcode.generate(q, { small: true }); });
 client.on('disconnected', r => { console.log('انقطع الاتصال:', r); process.exit(1); });
 
