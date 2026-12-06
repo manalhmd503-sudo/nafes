@@ -155,12 +155,13 @@ const drawForm=()=>{
  <button type="button" class="addstu" id="addStu">+ إضافة طالب آخر</button>
  <label for="f_ph">رقم ولي الأمر (واتساب)<input id="f_ph" inputmode="tel" placeholder="05xxxxxxxx" dir="ltr" style="text-align:right" value="${esc(BK_INFO.ph||"")}"></label>
  <label for="f_dist">الحي السكني<input id="f_dist" value="${esc(BK_INFO.dist||"")}"></label>
- <label for="f_vals">قيم تود غرسها في الابن (اختياري)<textarea id="f_vals" rows="2">${esc(BK_INFO.vals||"")}</textarea></label>
- <label for="f_hlth">ملاحظات صحية أو غذائية (اختياري)<textarea id="f_hlth" rows="2">${esc(BK_INFO.hlth||"")}</textarea></label>
- <label for="f_gnote">ملاحظات<textarea id="f_gnote" rows="2">${esc(BK_INFO.gnote||"")}</textarea></label>
+ <label for="f_vals">قيم تود غرسها في الابن (اختياري)<textarea id="f_vals" rows="1" class="grow">${esc(BK_INFO.vals||"")}</textarea></label>
+ <label for="f_hlth">ملاحظات صحية أو غذائية (اختياري)<textarea id="f_hlth" rows="1" class="grow">${esc(BK_INFO.hlth||"")}</textarea></label>
+ <label for="f_gnote">ملاحظات<textarea id="f_gnote" rows="1" class="grow">${esc(BK_INFO.gnote||"")}</textarea></label>
  <p class="note" style="text-align:start;margin:0">تسجيل الابن في البرنامج يعني الموافقة على الظهور في التغطية.</p>
  <div class="msg no" id="fmsg"></div></form>`;
  $("#foot").innerHTML=sumHtml()+`<button class="btn" id="confirmInfo">تأكيد المعلومات</button>`;
+ document.querySelectorAll("#bf .grow").forEach(grow);
 };
 const validInfo=()=>{readForm();
  for(const s of STU){if(String(s.name).trim().split(/\s+/).filter(Boolean).length<3)return"اكتب اسم الطالب الثلاثي لكل طالب";if(!s.age)return"اختر المرحلة العمرية لكل طالب"}
@@ -203,6 +204,8 @@ const confirmBooking=async btn=>{
 const startBooking=(id,n=1)=>{const p=byId(id);if(!p||p.ended||p.left<=0)return;if(!cart[id])cart[id]=Math.min(p.left,n);else if(n>cart[id])cart[id]=Math.min(p.left,n);S("nf_cart",cart);
  $("#drawer").classList.add("on");$("#ov").classList.add("on");drawForm()};
 
+const grow=el=>{el.style.height="auto";el.style.height=el.scrollHeight+2+"px"};
+$("#drawer").addEventListener("input",e=>{if(e.target.classList&&e.target.classList.contains("grow"))grow(e.target)});
 $("#drawer").addEventListener("change",e=>{if(e.target.dataset.sp!==undefined){readForm();syncCart();drawForm()}});
 $("#drawer").addEventListener("click",e=>{
  const t=e.target;

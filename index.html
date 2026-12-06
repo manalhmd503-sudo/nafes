@@ -190,6 +190,9 @@ footer p{margin:8px 0;color:#b8c3da}
 .cp{display:flex;gap:8px}
 .cp input,.fm input,.fm textarea,.fm select{flex:1;width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);font-size:16px}
 .fm{display:grid;gap:12px}
+.fm textarea.grow{min-height:44px;height:44px;resize:none;overflow:hidden;line-height:1.6;padding:9px 12px}
+body:has(.drawer.on),body:has(.modal.on){overflow:hidden}
+.db{overscroll-behavior:contain;min-height:0}
 .fm label{display:grid;gap:4px;font-weight:500;font-size:15px}
 .msg{font-size:14px;min-height:1.2em}.msg.ok{color:var(--mint)}.msg.no{color:var(--coral)}
 .meter{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
@@ -427,8 +430,8 @@ td small{display:block;color:var(--mute);font-size:13px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261206e"></script>
-<script src="fb.js?v=20261206e"></script>
-<script src="app.js?v=20261206e"></script>
+<script src="firebase-config.js?v=20261206f"></script>
+<script src="fb.js?v=20261206f"></script>
+<script src="app.js?v=20261206f"></script>
 </body>
 </html>
