@@ -136,8 +136,12 @@ section{padding-block:clamp(24px,4vw,48px)}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;counter-reset:s}
 .st{border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;gap:14px;align-items:start}
 .st i{flex:none;width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:18px}
-.partners{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.pt{margin:0;flex:0 1 170px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 10px 10px;display:grid;justify-items:center;gap:8px;text-align:center}.pt img{height:54px;width:100%;max-width:140px;object-fit:contain}.pt figcaption{font-size:12.5px;color:var(--mute);line-height:1.4}
-@media(max-width:640px){.pt{flex-basis:calc(50% - 6px)}.pt img{height:44px}}
+.partners{overflow:hidden;direction:ltr;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.ptrack{display:flex;width:max-content;animation:ptScroll 28s linear infinite}.partners:hover .ptrack{animation-play-state:paused}
+.pt{margin:0;flex:none;width:200px;padding:6px 20px;display:grid;justify-items:center;gap:6px;text-align:center;direction:rtl}.pt img{height:60px;width:100%;object-fit:contain}.pt figcaption{font-size:12.5px;color:var(--mute);line-height:1.4}
+@keyframes ptScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(max-width:640px){.pt{width:150px;padding:4px 12px}.pt img{height:46px}.ptrack{animation-duration:22s}}
+@media(prefers-reduced-motion:reduce){.ptrack{animation-duration:80s}}
 .st p{margin:2px 0 0;color:var(--mute);font-size:15px}
 .faq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 details{border:1px solid var(--line);border-radius:14px;padding:4px 16px;background:var(--card)}
@@ -389,12 +393,7 @@ td small{display:block;color:var(--mute);font-size:13px}
 
   <section id="partners">
     <div class="sh"><h2>شركاء النجاح</h2></div>
-    <div class="partners">
-      <figure class="pt"><img src="partners/ahlia.webp" alt="جمعية التنمية الأهلية بحي السلام" loading="lazy"><figcaption>جمعية التنمية الأهلية بحي السلام</figcaption></figure>
-      <figure class="pt"><img src="partners/doha.webp" alt="دوحة الأفكار" loading="lazy"><figcaption>دوحة الأفكار للأنشطة التربوية والتعليمية</figcaption></figure>
-      <figure class="pt"><img src="partners/athb.webp" alt="عذب" loading="lazy"><figcaption>عذب</figcaption></figure>
-      <figure class="pt"><img src="partners/fah.webp" alt="فاح للعود" loading="lazy"><figcaption>فاح للعود</figcaption></figure>
-      <figure class="pt"><img src="partners/shihood.webp" alt="شيهود" loading="lazy"><figcaption>شيهود</figcaption></figure>
+    <div class="partners"><div class="ptrack"><figure class="pt"><img src="partners/ahlia.webp" alt="جمعية التنمية الأهلية بحي السلام" loading="lazy"><figcaption>جمعية التنمية الأهلية بحي السلام</figcaption></figure><figure class="pt"><img src="partners/doha.webp" alt="دوحة الأفكار" loading="lazy"><figcaption>دوحة الأفكار</figcaption></figure><figure class="pt"><img src="partners/athb.webp" alt="عذب" loading="lazy"><figcaption>عذب</figcaption></figure><figure class="pt"><img src="partners/fah.webp" alt="فاح للعود" loading="lazy"><figcaption>فاح للعود</figcaption></figure><figure class="pt"><img src="partners/shihood.webp" alt="شاهي ود" loading="lazy"><figcaption>شاهي ود</figcaption></figure><figure class="pt" aria-hidden="true"><img src="partners/ahlia.webp" alt="" loading="lazy"><figcaption>جمعية التنمية الأهلية بحي السلام</figcaption></figure><figure class="pt" aria-hidden="true"><img src="partners/doha.webp" alt="" loading="lazy"><figcaption>دوحة الأفكار</figcaption></figure><figure class="pt" aria-hidden="true"><img src="partners/athb.webp" alt="" loading="lazy"><figcaption>عذب</figcaption></figure><figure class="pt" aria-hidden="true"><img src="partners/fah.webp" alt="" loading="lazy"><figcaption>فاح للعود</figcaption></figure><figure class="pt" aria-hidden="true"><img src="partners/shihood.webp" alt="" loading="lazy"><figcaption>شاهي ود</figcaption></figure></div></div>
     </div>
   </section>
 
@@ -442,8 +441,8 @@ td small{display:block;color:var(--mute);font-size:13px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261206g"></script>
-<script src="fb.js?v=20261206g"></script>
-<script src="app.js?v=20261206g"></script>
+<script src="firebase-config.js?v=20261206h"></script>
+<script src="fb.js?v=20261206h"></script>
+<script src="app.js?v=20261206h"></script>
 </body>
 </html>
