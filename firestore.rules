@@ -13,5 +13,12 @@ service cloud.firestore {
     match /bookings/{uid} { allow read, write: if isAdmin() || own(uid); }
     match /ratings/{uid}  { allow read: if true;  allow write: if isAdmin() || own(uid); }
     match /finance/{id}   { allow read, write: if isAdmin(); }
+    match /receipts/{id}  {
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.ref
+        && request.resource.data.img is string && request.resource.data.img.size() < 900000;
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
   }
 }
