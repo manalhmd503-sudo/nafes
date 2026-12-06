@@ -8,7 +8,16 @@ service cloud.firestore {
     }
     function own(uid) { return request.auth != null && request.auth.uid == uid; }
 
-    match /programs/{id}  { allow read: if true;  allow write: if isAdmin(); }
+    match /programs/{id}  {
+      allow read: if true;
+      allow write: if isAdmin();
+      // عند الحجز: يُسمح بإنقاص المقاعد المتبقية فقط
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['left'])
+        && request.resource.data.left is number && request.resource.data.left >= 0
+        && request.resource.data.left < resource.data.left
+        && resource.data.left - request.resource.data.left <= 20;
+    }
     match /settings/{id}  { allow read: if true;  allow write: if isAdmin(); }
     match /bookings/{uid} { allow read, write: if isAdmin() || own(uid); }
     match /ratings/{uid}  { allow read: if true;  allow write: if isAdmin() || own(uid); }
