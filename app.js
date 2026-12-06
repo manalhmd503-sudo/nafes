@@ -12,7 +12,7 @@ const SAMPLE=[
  {id:"p4",n:"نادي الفنون والتصميم",a:"girls",t:"art",age:"10 – 15",d:"تبدأ 12 يناير 2027",ds:20270112,len:"6 جلسات · ساعتان",loc:"الرياض – حي الملقا",p:520,o:600,seat:18,left:7,x:"رسم وتلوين وتصميم رقمي، تختتم بمعرض صغير لأعمال المشاركات.",inc:["أدوات الرسم","معرض ختامي"]},
  {id:"p5",n:"اليوم العائلي الترفيهي",a:"prim",t:"trip",age:"لكل الأعمار",d:"السبت 16 يناير 2027",ds:20270116,len:"يوم واحد · 3م – 9م",loc:"الرياض – منتزه الثمامة",p:150,seat:200,left:86,unit:"للفرد",x:"مسابقات عائلية، ألعاب للأطفال، ركن رسم، وعشاء خفيف في الهواء الطلق.",inc:["العشاء","الألعاب والمسابقات"]}
 ];
-const DEF_SET={bank:{name:"",holder:"",acc:"",iban:""},ben:325,rate:4.9,wa:"966540440268",accept:"أهلًا {الاسم}، تم قبول حجزك رقم {الرقم} في {البرنامج} ({الموعد}). عدد المشاركين: {العدد}. نشوفكم على خير — نافس للترفيه",announce:"السلام عليكم {الاسم}، يسعدنا نعلن عن برنامج {البرنامج}، الفئة: {الفئة} ({العمر})، الموعد: {الموعد}، الرسوم: {السعر}. المقاعد محدودة، للحجز تواصل معنا. نافس للترفيه"};
+const DEF_SET={bank:{name:"مصرف الراجحي",holder:"مؤسسة نافس الترفيه",acc:"296000010006085265989",iban:"SA6780000296608015265989"},ben:325,rate:4.9,wa:"966540440268",accept:"أهلًا {الاسم}، تم قبول حجزك رقم {الرقم} في {البرنامج} ({الموعد}). عدد المشاركين: {العدد}. نشوفكم على خير — نافس للترفيه",announce:"السلام عليكم {الاسم}، يسعدنا نعلن عن برنامج {البرنامج}، الفئة: {الفئة} ({العمر})، الموعد: {الموعد}، الرسوم: {السعر}. المقاعد محدودة، للحجز تواصل معنا. نافس للترفيه"};
 
 /* ===== helpers ===== */
 const $=s=>document.querySelector(s);
@@ -170,7 +170,7 @@ const validInfo=()=>{readForm();
  return""};
 const bankRow=(l,v,cp)=>v?`<div class="bk"><span>${l}</span><b dir="${cp?"ltr":"auto"}">${esc(v)}</b>${cp?`<button type="button" class="mini cpy" data-cp="${esc(v)}">نسخ</button>`:""}</div>`:"";
 const drawPay=()=>{
- const{sub,disc}=totals(),B=SET.bank||{},has=B.iban||B.acc;
+ const{sub,disc}=totals(),B=(SET.bank&&(SET.bank.iban||SET.bank.acc))?SET.bank:DEF_SET.bank,has=B.iban||B.acc;
  $("#dt").textContent="تحويل الرسوم";
  $("#items").innerHTML=`<div class="pay-box"><p style="margin:0">لتأكيد الحجز يرجى تحويل الرسوم</p><b class="amt">${sar(sub-disc)}</b></div>
  ${has?`<div class="bank">${bankRow("البنك",B.name)}${bankRow("اسم المستفيد",B.holder)}${bankRow("رقم الحساب",B.acc,1)}${bankRow("الآيبان",B.iban,1)}</div>`:`<p class="note" style="text-align:start">بيانات الحساب البنكي تُضاف قريبًا. للاستفسار تواصل معنا على واتساب.</p>`}
@@ -393,7 +393,7 @@ const drawAdmin=()=>{
  box.innerHTML=`<div class="empty"><h3>هذه الصفحة للإدارة فقط</h3><p>سجّل الدخول بحساب له صلاحية التعديل على الموقع.</p><a class="btn bl" href="#top">العودة للموقع</a></div>`;return}
  const keep=document.activeElement&&document.activeElement.id;
  box.innerHTML=adminLines()+(tab==="overview"?drawOverview():tab==="bookings"?drawBookings():tab==="programs"?drawPrograms():tab==="codes"?drawCodes():tab==="fin"?drawFin():drawWa());
- if(tab==="wa"){const B=SET.bank||{};$("#sBkN").value=B.name||"";$("#sBkH").value=B.holder||"";$("#sBkA").value=B.acc||"";$("#sBkI").value=B.iban||"";$("#sWa").value=SET.wa;$("#sAcc").value=SET.accept;$("#sAnn").value=SET.announce;$("#sBen").value=num(SET.ben);$("#sRate").value=num(SET.rate)}
+ if(tab==="wa"){const B=(SET.bank&&(SET.bank.iban||SET.bank.acc))?SET.bank:DEF_SET.bank;$("#sBkN").value=B.name||"";$("#sBkH").value=B.holder||"";$("#sBkA").value=B.acc||"";$("#sBkI").value=B.iban||"";$("#sWa").value=SET.wa;$("#sAcc").value=SET.accept;$("#sAnn").value=SET.announce;$("#sBen").value=num(SET.ben);$("#sRate").value=num(SET.rate)}
  if(keep==="bq"){const i=$("#bq");i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 };
 const writeSet=async()=>{const s={bank:{name:$("#sBkN").value.trim().slice(0,60),holder:$("#sBkH").value.trim().slice(0,80),acc:$("#sBkA").value.replace(/\s/g,"").slice(0,40),iban:$("#sBkI").value.replace(/\s/g,"").toUpperCase().slice(0,40)},ben:Math.max(0,Math.round(num($("#sBen").value))),rate:Math.min(5,Math.max(0,num($("#sRate").value))),wa:intl($("#sWa").value)||DEF_SET.wa,accept:$("#sAcc").value.slice(0,1000),announce:$("#sAnn").value.slice(0,1000)};SET=s;setWa();if(live){try{await db.doc("settings/main").set(s);toast("تم حفظ الإعدادات ✓")}catch(e){toast("تعذّر الحفظ")}}else toast("وضع العرض: لم تُحفظ")};
