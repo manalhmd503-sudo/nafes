@@ -13,7 +13,7 @@ const SHEET_ID = '';
 const SHEET = 'الحجوزات';
 const PENDING = 'بانتظار الإرسال';
 const CUST = 'العملاء', CHEAD = ['الجوال', 'الاسم', 'الحالة', 'المصدر', 'التاريخ'];   // الحالة: فعّال أو متوقف
-const ADS = 'الإعلانات', AHEAD = ['التاريخ', 'النص', 'اسم الصورة', 'الحالة', 'التقدم'];   // الحالة: اكتب «جاهز» ليبدأ الإرسال
+const ADS = 'الإعلانات', AHEAD = ['التاريخ', 'النص', 'اسم الصورة', 'الحالة', 'التقدم', 'الجوالات'];   // الجوالات: فاضية = كل العملاء، أو أرقام محددة (رسالة برنامج)   // الحالة: اكتب «جاهز» ليبدأ الإرسال
 const HEAD = ['رقم الحجز', 'الوقت', 'ولي الأمر', 'الجوال', 'البرامج', 'المشاركون', 'عدد', 'الإجمالي', 'ملاحظات', 'حالة واتساب'];
 
 function doPost(e) {
@@ -24,6 +24,7 @@ function doPost(e) {
     if (d.action === 'mark') return mark_(d);
     if (d.action === 'adstatus') return adStatus_(d);
     if (d.action === 'optout') return optOut_(d);
+    if (d.action === 'pmsg') return progMsg_(d);
     d.phone = normPhone_(d.phone);
     if (!/^NF-\d{5}$/.test(d.ref || '') || !/^\d{10,15}$/.test(d.phone)) return out('bad');
     const sh = sheet_();
@@ -156,9 +157,22 @@ function pendingAds_() {
   const sh = tab_(ADS, AHEAD), last = sh.getLastRow(), list = [];
   if (last < 2) return list;
   sh.getRange(2, 1, last - 1, AHEAD.length).getValues().forEach((r, i) => {
-    if (String(r[3]).trim() === 'جاهز' && String(r[1]).trim()) list.push({ row: i + 2, text: String(r[1]), image: String(r[2] || '').trim() });
+    if (String(r[3]).trim() === 'جاهز' && String(r[1]).trim()) list.push({ row: i + 2, text: String(r[1]), image: String(r[2] || '').trim(),
+      phones: String(r[5] || '').split(/[,\s]+/).map(normPhone_).filter(x => /^\d{10,15}$/.test(x)) });
   });
   return list.slice(0, 3);
+}
+
+/** رسالة لأولياء أمور برنامج واحد من لوحة الإدارة: تنضاف لتبويب «الإعلانات» بأرقامهم فقط */
+function progMsg_(d) {
+  if (!keyOk_(d.key)) return out('no');
+  const text = clip(d.text, 1500).trim(), seen = {};
+  const phones = (Array.isArray(d.phones) ? d.phones : []).map(normPhone_).filter(x => /^\d{10,15}$/.test(x) && !seen[x] && (seen[x] = 1)).slice(0, 500);
+  if (!text || !phones.length) return out('bad');
+  const sh = tab_(ADS, AHEAD);
+  if (sh.getRange(1, AHEAD.length).getValue() !== AHEAD[AHEAD.length - 1]) sh.getRange(1, 1, 1, AHEAD.length).setValues([AHEAD]).setFontWeight('bold');
+  sh.getRange(sh.getLastRow() + 1, 1, 1, AHEAD.length).setValues([[new Date(), text, '', 'جاهز', 'برنامج: ' + clip(d.program, 80), phones.join(',')]]);
+  return out('ok');
 }
 
 function adStatus_(d) {

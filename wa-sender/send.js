@@ -68,7 +68,8 @@ async function handleAds() {
     const media = imgPath ? MessageMedia.fromFilePath(imgPath) : null;
     const log = 'ad_sent_' + ad.row + '.txt';
     const done = new Set(fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split(/\r?\n/).filter(Boolean) : []);
-    const all = await getJson('customers'), todo = all.filter(c => !done.has(c.phone));
+    // رسالة برنامج: أرقام أولياء أمور البرنامج فقط، وإلا كل العملاء
+    const all = ad.phones && ad.phones.length ? ad.phones.map(phone => ({ phone, name: '' })) : await getJson('customers'), todo = all.filter(c => !done.has(c.phone));
     let ok = done.size, bad = 0;
     await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
     for (const c of todo) {
