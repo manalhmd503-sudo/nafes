@@ -269,6 +269,7 @@ const openP=id=>{
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeAll();const t=e.target.closest("button");if(!t)return;
  if(t.dataset.csv){progCsv(t.dataset.csv);return}
  if(t.id==="pmSend"){sendProgMsg(t);return}});
+$("#modal").addEventListener("change",e=>{if(e.target.id==="pmI"){const f=e.target.files[0],pv=$("#pmP");if(pv)pv.innerHTML=f?`<img src="${URL.createObjectURL(f)}" alt="">`:""}});
 
 /* ===== phone bottom bar + whatsapp fab ===== */
 const bnOn=id=>document.querySelectorAll(".bn button").forEach(b=>b.classList.toggle("on",b.id===id));
@@ -404,7 +405,7 @@ const progSum=id=>{const r=rawById(id),p=byId(id);if(!r)return;const rows=progRo
  const hl=rows.filter(x=>x.health),vl=rows.filter(x=>x.values);
  $("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="in psum" style="grid-column:1/-1"><h3>ملخص ${esc(r.n)}</h3><p class="note" style="text-align:start;margin:0">${esc(p?p.d:r.d||"")} · المقاعد المتبقية ${left} من ${seat} · التقييم ${RT[id]?`<b class="stz">★</b> <b>${(RT[id].s/RT[id].n).toFixed(1)}</b> من ${RT[id].n} ${RT[id].n===1?"تقييم":"تقييمات"}`:"ما فيه تقييمات للحين"}</p>
  <div class="kpis">${[["الطلاب المسجلين",rows.length],["بانتظار التأكيد",rows.filter(x=>x.status!=="accepted").length],["المؤكدة",rows.filter(x=>x.status==="accepted").length],["الإيرادات",sar(fr.book+fr.inc)],["المصروفات",sar(fr.exp)],["صافي الإيرادات",sar(fr.book+fr.inc-fr.exp)]].map(k=>`<div class="kpi"><span>${k[0]}</span><b>${k[1]}</b></div>`).join("")}</div>
- <div class="panel"><h4>رسالة لأولياء أمور البرنامج</h4>${phonesOf(rows).length?`<textarea id="pmT" rows="4" placeholder="اكتب الرسالة هنا… مثال: نذكّركم إن البرنامج يبدأ بكرة الساعة 4 العصر"></textarea><div class="pm-f"><span class="note" id="pmN" style="margin:0">تنرسل من واتساب المؤسسة إلى ${phonesOf(rows).length} ولي أمر في هذا البرنامج فقط.</span><button class="btn" id="pmSend" data-pid="${esc(id)}">إرسال</button></div>`:`<p class="note" style="text-align:start;margin:0">ما فيه أولياء أمور مسجلين في هذا البرنامج للحين.</p>`}</div>
+ <div class="panel"><h4>رسالة لأولياء أمور البرنامج</h4>${phonesOf(rows).length?`<textarea id="pmT" rows="4" placeholder="اكتب الرسالة هنا… مثال: نذكّركم إن البرنامج يبدأ بكرة الساعة 4 العصر"></textarea><label class="pmimg" for="pmI">صورة مع الرسالة (اختياري)<input id="pmI" type="file" accept="image/*"></label><div class="imgprev" id="pmP"></div><div class="pm-f"><span class="note" id="pmN" style="margin:0">تنرسل من واتساب المؤسسة إلى ${phonesOf(rows).length} ولي أمر في هذا البرنامج فقط.</span><button class="btn" id="pmSend" data-pid="${esc(id)}">إرسال</button></div>`:`<p class="note" style="text-align:start;margin:0">ما فيه أولياء أمور مسجلين في هذا البرنامج للحين.</p>`}</div>
  <div class="two"><div class="panel"><h4>الأعمار</h4>${bars(ageM)}</div><div class="panel"><h4>الأحياء</h4>${bars(cnt(x=>x.district))}</div></div>
  ${(()=>{const rn=[];const seen=new Set();rows.forEach(x=>{if(x.rnote&&!seen.has(x.ref)){seen.add(x.ref);rn.push(x)}});return rn.length?`<div class="panel"><h4>ملاحظات أولياء الأمور على البرنامج</h4>${rn.map(x=>`<div class="rn">${stars(x.rate)}<p>${esc(x.rnote)}</p><small>ولي أمر ${esc(x.name)} · <span dir="ltr">${esc(x.phone||"")}</span></small></div>`).join("")}</div>`:""})()}
  ${hl.length?`<div class="panel"><h4>ملاحظات صحية</h4>${hl.map(x=>`<p class="hn"><b>${esc(x.name)}</b> ${esc(x.health)}</p>`).join("")}</div>`:""}
@@ -418,8 +419,10 @@ const sendProgMsg=async btn=>{const id=btn.dataset.pid,r=rawById(id),text=($("#p
  const u=window.firebase&&firebase.auth&&firebase.auth().currentUser;if(!hook||!u){note.textContent="سجّل دخول الإدارة أولًا";return}
  if(!confirm("ترسل الرسالة لـ "+ph.length+" ولي أمر في «"+(r?r.n:"")+"»؟"))return;
  btn.disabled=true;btn.textContent="جارٍ الإرسال…";
- try{await fetch(hook,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"pmsg",idToken:await u.getIdToken(),text,phones:ph,program:r?r.n:""})});
-  $("#pmT").value="";note.textContent="✓ انضافت الرسالة للإرسال. برنامج واتساب على جهاز المؤسسة يرسلها خلال دقيقة تقريبًا، وتشوف التقدم في تبويب «الإعلانات» بالشيت.";btn.textContent="إرسال"}
+ try{let image="";const f=$("#pmI")&&$("#pmI").files[0];
+  if(f){note.textContent="جارٍ رفع الصورة…";const img=await shrinkMsgImg(f);const iid=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>"abcdefghijkmnpqrstuvwxyz23456789"[b%32]).join("");await db.doc("msgimg/"+iid).set({img,at:Date.now()});image="fs:"+iid}
+  await fetch(hook,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"pmsg",idToken:await u.getIdToken(),text,phones:ph,program:r?r.n:"",image})});
+  $("#pmT").value="";if($("#pmI"))$("#pmI").value="";if($("#pmP"))$("#pmP").innerHTML="";note.textContent="✓ انضافت الرسالة للإرسال. برنامج واتساب على جهاز المؤسسة يرسلها خلال دقيقة تقريبًا، وتشوف التقدم في تبويب «الإعلانات» بالشيت.";btn.textContent="إرسال"}
  catch(e){note.textContent="تعذّر الإرسال، تأكد من الإنترنت وحاول مرة ثانية.";btn.textContent="إرسال"}
  btn.disabled=false};
 const progCsv=id=>{const r=rawById(id);const rows=progRows(id);const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
@@ -498,6 +501,9 @@ const when=(start,days,time)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(start||""))return 
  const len=dw+(n>1?` (${W(a)} – ${W(b)})`:"")+(String(time||"").trim()?" · "+String(time).trim().slice(0,60):"");
  const de=b.getFullYear()*10000+(b.getMonth()+1)*100+b.getDate();
  return{d,len,de,endTxt:W(b)+" "+hb.d+" "+hb.m+" "+hb.y+"هـ ("+gb.d+" "+gb.m+" "+gb.y+")"}};
+const shrinkMsgImg=f=>new Promise((res,rej)=>{if(!/^image\//.test(f.type))return rej(0);const u=URL.createObjectURL(f),img=new Image();
+ img.onload=()=>{const k=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);let q=.85,d=c.toDataURL("image/jpeg",q);while(d.length>700000&&q>.4){q-=.1;d=c.toDataURL("image/jpeg",q)}res(d)};
+ img.onerror=()=>{URL.revokeObjectURL(u);rej(0)};img.src=u});
 const shrinkPoster=f=>new Promise((res,rej)=>{if(!/^image\//.test(f.type))return rej(0);const u=URL.createObjectURL(f),img=new Image();
  img.onload=()=>{const k=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);let q=.85,d=c.toDataURL("image/webp",q);if(!/^data:image\/webp/.test(d))d=c.toDataURL("image/jpeg",q);while(d.length>650000&&q>.4){q-=.1;d=c.toDataURL(/webp/.test(d)?"image/webp":"image/jpeg",q)}res(d)};
  img.onerror=()=>{URL.revokeObjectURL(u);rej(0)};img.src=u});

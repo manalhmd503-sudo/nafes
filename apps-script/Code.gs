@@ -194,7 +194,8 @@ function progMsg_(d) {
   if (!text || !phones.length) return out('bad');
   const sh = tab_(ADS, AHEAD);
   if (sh.getRange(1, AHEAD.length).getValue() !== AHEAD[AHEAD.length - 1]) sh.getRange(1, 1, 1, AHEAD.length).setValues([AHEAD]).setFontWeight('bold');
-  sh.getRange(sh.getLastRow() + 1, 1, 1, AHEAD.length).setValues([[new Date(), text, '', 'جاهز', 'برنامج: ' + clip(d.program, 80), phones.join(',')]]);
+  const img = /^fs:[a-z0-9]{10,40}$/.test(String(d.image || '')) ? String(d.image) : '';
+  sh.getRange(sh.getLastRow() + 1, 1, 1, AHEAD.length).setValues([[new Date(), text, img, 'جاهز', 'برنامج: ' + clip(d.program, 80), phones.join(',')]]);
   return out('ok');
 }
 

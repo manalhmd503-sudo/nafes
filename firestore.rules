@@ -22,6 +22,8 @@ service cloud.firestore {
     match /bookings/{uid} { allow read, write: if isAdmin() || own(uid); }
     match /ratings/{uid}  { allow read: if true;  allow write: if isAdmin() || own(uid); }
     match /finance/{id}   { allow read, write: if isAdmin(); }
+    // صور رسائل البرامج: يقرأها برنامج الواتساب بمعرّفها فقط
+    match /msgimg/{id}    { allow get: if true; allow list: if isAdmin(); allow write: if isAdmin(); }
     match /receipts/{id}  {
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
         && id == request.auth.uid + '_' + request.resource.data.ref

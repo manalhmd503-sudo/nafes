@@ -63,9 +63,20 @@ async function handleBookings() {
 // الإعلانات: أضف صفًا في تبويب «الإعلانات» واكتب في خانة الحالة «جاهز». يُرسل لكل «العملاء» الفعّالين
 async function handleAds() {
   for (const ad of await getJson('ads')) {
-    const imgPath = ad.image ? require('path').join(ADS_DIR, ad.image) : null;
-    if (imgPath && !fs.existsSync(imgPath)) { await post({ action: 'adstatus', row: ad.row, status: 'الصورة غير موجودة', progress: ad.image }); continue; }
-    const media = imgPath ? MessageMedia.fromFilePath(imgPath) : null;
+    // صورة مرفوعة من لوحة الإدارة (fs:معرّف) أو اسم ملف داخل مجلد الإعلانات
+    let media = null;
+    if (/^fs:[a-z0-9]{10,40}$/.test(ad.image || '')) {
+      try {
+        const r = await fetch('https://firestore.googleapis.com/v1/projects/nafes-980b6/databases/(default)/documents/msgimg/' + ad.image.slice(3));
+        const m = String(((await r.json()).fields || {}).img?.stringValue || '').match(/^data:(image\/(?:jpeg|png));base64,(.+)$/);
+        if (m) media = new MessageMedia(m[1], m[2], 'nafes.jpg');
+      } catch (e) {}
+      if (!media) { await post({ action: 'adstatus', row: ad.row, status: 'تعذّر تحميل الصورة', progress: ad.image }); continue; }
+    } else {
+      const imgPath = ad.image ? require('path').join(ADS_DIR, ad.image) : null;
+      if (imgPath && !fs.existsSync(imgPath)) { await post({ action: 'adstatus', row: ad.row, status: 'الصورة غير موجودة', progress: ad.image }); continue; }
+      media = imgPath ? MessageMedia.fromFilePath(imgPath) : null;
+    }
     const log = 'ad_sent_' + ad.row + '.txt';
     const done = new Set(fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split(/\r?\n/).filter(Boolean) : []);
     // رسالة برنامج: أرقام أولياء أمور البرنامج فقط، وإلا كل العملاء
@@ -77,7 +88,7 @@ async function handleAds() {
       try {
         const id = await client.getNumberId(c.phone);
         if (!id) { bad++; fs.appendFileSync(log, c.phone + '\n'); continue; }
-        const text = ad.text.replace(/\{الاسم\}/g, c.name || '').trim() + AD_FOOTER;
+        const text = ad.text.replace(/\{الاسم\}/g, c.name || '').trim() + (ad.phones && ad.phones.length ? '' : AD_FOOTER);   // رسائل البرامج بدون سطر الإيقاف
         if (media) await client.sendMessage(id._serialized, media, { caption: text }); else await client.sendMessage(id._serialized, text);
         ok++; fs.appendFileSync(log, c.phone + '\n');
       } catch (e) { bad++; console.log('فشل', c.phone, e.message); }
