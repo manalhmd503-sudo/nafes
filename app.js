@@ -344,7 +344,7 @@ const kpis=list=>{const ben=Math.round(num(SET.ben))+P.filter(p=>!p.base).reduce
 const drawOverview=()=>{
  const list=allB(),act=list.filter(b=>b.status!=="rejected");
  const per={};act.forEach(b=>(b.lines||[]).forEach(l=>{per[l.pid]=(per[l.pid]||0)+num(l.count)}));
- const perA={};act.forEach(b=>(b.lines||[]).forEach(l=>{const a=A[l.a]?l.a:A[LEG[l.a]]?LEG[l.a]:((P.find(x=>x.id===String(l.pid))||{}).a||"prim");perA[a]=(perA[a]||0)+num(l.count)}));
+ const perA={};act.forEach(b=>(b.lines||[]).forEach(l=>{let a=A[l.a]?l.a:A[LEG[l.a]]?LEG[l.a]:((P.find(x=>x.id===String(l.pid))||{}).a||"prim");if(a==="lowp"||a==="upp")a="prim";perA[a]=(perA[a]||0)+num(l.count)}));
  const maxA=Math.max(1,...Object.values(perA));
  const days=[...Array(14)].map((_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-13+i);return d});
  const cnt=days.map(d=>act.filter(b=>{const x=new Date(num(b.at));x.setHours(0,0,0,0);return +x===+d}).length),maxD=Math.max(1,...cnt);
