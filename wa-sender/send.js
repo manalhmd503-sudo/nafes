@@ -41,7 +41,11 @@ const BROWSERS = [process.env.CHROME_PATH, 'C:\\Program Files\\Google\\Chrome\\A
 const exe = BROWSERS.find(x => x && fs.existsSync(x));
 if (!exe) { console.error('ما لقيت Chrome أو Edge على الجهاز'); process.exit(1); }
 console.log('المتصفح:', exe);
-const client = new Client({ authStrategy: new LocalAuth(), puppeteer: { headless: true, executablePath: exe, args: ['--no-sandbox'] } });
+// جلسة جديدة (nafes2): الجلسة القديمة علقت وما توصل لمرحلة «جاهز»، فيطلب مسح الباركود مرة وحدة
+const client = new Client({ authStrategy: new LocalAuth({ clientId: 'nafes2' }), puppeteer: { headless: true, executablePath: exe, args: ['--no-sandbox'] } });
+client.on('loading_screen', (p) => console.log('جاري تحميل واتساب', p + '%'));
+client.on('authenticated', () => console.log('تم الدخول، ننتظر الجاهزية…'));
+client.on('auth_failure', (m) => console.log('فشل الدخول:', m));
 client.on('qr', q => { console.log('امسح الرمز من واتساب > الأجهزة المرتبطة:'); qrcode.generate(q, { small: true }); });
 client.on('disconnected', r => { console.log('انقطع الاتصال:', r); process.exit(1); });
 
