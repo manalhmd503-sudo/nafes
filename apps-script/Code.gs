@@ -9,12 +9,21 @@
  *   DAILY_LIMIT   اختياري، أقصى عدد رسائل في اليوم (الافتراضي: بلا حد)
  */
 // اتركه فارغًا إذا السكربت مفتوح من داخل الشيت (Extensions > Apps Script)، أو ضع معرّف الشيت إذا السكربت مستقل
-const SHEET_ID = '';
+const SHEET_ID = '1CNXN0yJWfLSTuA20_H5N0yrr15o6qWgh54FlgJSBadk';
 const SHEET = 'الحجوزات';
 const PENDING = 'بانتظار الإرسال';
 const CUST = 'العملاء', CHEAD = ['الجوال', 'الاسم', 'الحالة', 'المصدر', 'التاريخ'];   // الحالة: فعّال أو متوقف
 const ADS = 'الإعلانات', AHEAD = ['التاريخ', 'النص', 'اسم الصورة', 'الحالة', 'التقدم', 'الجوالات'];   // الجوالات: فاضية = كل العملاء، أو أرقام محددة (رسالة برنامج)   // الحالة: اكتب «جاهز» ليبدأ الإرسال
 const HEAD = ['رقم الحجز', 'الوقت', 'ولي الأمر', 'الجوال', 'البرامج', 'المشاركون', 'عدد', 'الإجمالي', 'ملاحظات', 'حالة واتساب'];
+
+
+function markReady(){
+  const sh=SpreadsheetApp.openById(SHEET_ID).getSheetByName(ADS);
+  const hdr=sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0];
+  const c=hdr.indexOf('الحالة')+1;
+  const r=sh.getLastRow();
+  if(r>1 && sh.getRange(r,c).getValue()==='مسودة') sh.getRange(r,c).setValue('جاهز');
+}
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
