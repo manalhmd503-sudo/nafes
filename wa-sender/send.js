@@ -117,10 +117,24 @@ client.on('message', async (m) => {
 });
 
 let busy = false;
+// مرة واحدة: يضيف أرقام كل من راسل رقم المؤسسة أو راسلته (محادثات فردية فقط) إلى قائمة العملاء
+// لإعادة التشغيل احذف الملف chats_imported.txt
+async function importChats() {
+  const flag = 'chats_imported.txt';
+  if (fs.existsSync(flag)) return;
+  try {
+    const chats = await client.getChats();
+    const nums = [...new Set(chats.filter((c) => !c.isGroup && c.id && c.id.server === 'c.us').map((c) => c.id.user).filter((n) => n && n !== MY_NUMBER))];
+    for (let i = 0; i < nums.length; i += 150) await post({ action: 'import', phones: nums.slice(i, i + 150) });
+    fs.writeFileSync(flag, String(nums.length));
+    console.log('تم استيراد', nums.length, 'رقم من محادثات الواتساب إلى قائمة العملاء');
+  } catch (e) { console.log('تعذّر استيراد المحادثات:', e.message); }
+}
+
 async function cycle() {
   if (busy) return; busy = true;
   try { await handleBookings(); await handleAds(); }
   catch (e) { console.log('خطأ:', e.message); } finally { busy = false; }
 }
-client.on('ready', () => { const me = client.info && client.info.wid && client.info.wid.user; if (me !== MY_NUMBER) console.log('تنبيه: الرقم المربوط (' + me + ') ليس رقم المؤسسة ' + MY_NUMBER); fs.mkdirSync(ADS_DIR, { recursive: true }); console.log('جاهز. يفحص الحجوزات والإعلانات كل', POLL_SECONDS, 'ثانية'); cycle(); setInterval(cycle, POLL_SECONDS * 1000); });
+client.on('ready', () => { const me = client.info && client.info.wid && client.info.wid.user; if (me !== MY_NUMBER) console.log('تنبيه: الرقم المربوط (' + me + ') ليس رقم المؤسسة ' + MY_NUMBER); fs.mkdirSync(ADS_DIR, { recursive: true }); console.log('جاهز. يفحص الحجوزات والإعلانات كل', POLL_SECONDS, 'ثانية'); importChats().then(() => { cycle(); setInterval(cycle, POLL_SECONDS * 1000); }); });
 client.initialize();

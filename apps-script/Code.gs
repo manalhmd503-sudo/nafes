@@ -33,6 +33,7 @@ function doPost(e) {
     if (d.action === 'mark') return mark_(d);
     if (d.action === 'adstatus') return adStatus_(d);
     if (d.action === 'optout') return optOut_(d);
+    if (d.action === 'import') return import_(d);
     if (d.action === 'pmsg') return progMsg_(d);
     d.phone = normPhone_(d.phone);
     if (!/^NF-\d{5}$/.test(d.ref || '') || !/^\d{10,15}$/.test(d.phone)) return out('bad');
@@ -219,4 +220,15 @@ function optOut_(d) {
   if (i >= 0) sh.getRange(i + 2, 3).setValue('متوقف');
   else sh.getRange(last + 1, 1, 1, CHEAD.length).setValues([["'" + ph, '', 'متوقف', 'طلب الإيقاف', new Date()]]);
   return out('ok');
+}
+
+// استيراد أرقام محادثات الواتساب (من برنامج الإرسال) إلى قائمة العملاء
+function import_(d) {
+  if (!keyOk_(d.key)) return out('no');
+  let n = 0;
+  (d.phones || []).forEach(function (p) {
+    const ph = normPhone_(p);
+    if (/^\d{10,15}$/.test(ph)) { addCustomer_(ph, '', 'محادثة واتساب'); n++; }
+  });
+  return out('ok ' + n);
 }
