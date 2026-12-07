@@ -117,18 +117,18 @@ client.on('message', async (m) => {
 });
 
 let busy = false;
-// مرة واحدة: يضيف أرقام كل من راسل رقم المؤسسة أو راسلته (محادثات فردية فقط) إلى قائمة العملاء
-// لإعادة التشغيل احذف الملف chats_imported.txt
+// مرة واحدة: يحفظ أرقام كل من راسل رقم المؤسسة أو راسلته (محادثات فردية فقط) في ملف على الجهاز
+// لا يضيفها لقائمة العملاء ولا يرسل لها شيئًا. لإعادة التشغيل احذف الملف chats_imported.txt
 async function importChats() {
   const flag = 'chats_imported.txt';
   if (fs.existsSync(flag)) return;
   try {
     const chats = await client.getChats();
     const nums = [...new Set(chats.filter((c) => !c.isGroup && c.id && c.id.server === 'c.us').map((c) => c.id.user).filter((n) => n && n !== MY_NUMBER))];
-    for (let i = 0; i < nums.length; i += 150) await post({ action: 'import', phones: nums.slice(i, i + 150) });
+    fs.writeFileSync('chat_numbers.txt', nums.join('\r\n'));
     fs.writeFileSync(flag, String(nums.length));
-    console.log('تم استيراد', nums.length, 'رقم من محادثات الواتساب إلى قائمة العملاء');
-  } catch (e) { console.log('تعذّر استيراد المحادثات:', e.message); }
+    console.log('تم حفظ', nums.length, 'رقم من محادثات الواتساب في الملف chat_numbers.txt (لم تُضف للعملاء)');
+  } catch (e) { console.log('تعذّر قراءة المحادثات:', e.message); }
 }
 
 async function cycle() {
