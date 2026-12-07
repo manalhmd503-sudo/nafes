@@ -36,7 +36,7 @@ let RAW=SAMPLE.slice(),P=[],SET={...DEF_SET};
 let cart=L("nf_cart",{}),fav=L("nf_fav",[]),aud="all",typ="all",coupon=null,CODES=[],RT={},MYR={},myrLoaded=false,mineLoaded=false,rateSkip=[];
 let db=null,uid=null,isAdmin=false,live=false,BK={},mine=L("nf_mine",[]),tab="overview",bq="",bs="all",bp="all";
 const todayN=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
-const clean=p=>({id:esc(p.id),n:esc(p.n),a:A[p.a]?p.a:(LEG[p.a]||"prim"),t:T[p.t]?p.t:"other",age:esc(p.age),d:esc(p.d),ds:num(p.ds),len:esc(p.len),loc:esc(p.loc),p:num(p.p),o:num(p.o),seat:Math.max(1,num(p.seat)),left:Math.max(0,num(p.left)),tg:esc(p.tg),unit:esc(p.unit),img:/^(posters\/[\w.-]+|https:\/\/[^\s"'<>]+|data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+)$/.test(String(p.img||""))?String(p.img):"",ended:!!p.ended||((num(p.de)||num(p.ds))>0&&(num(p.de)||num(p.ds))<todayN()),de:num(p.de),base:!!p.base,x:esc(p.x),inc:(Array.isArray(p.inc)?p.inc:[]).map(esc),hidden:!!p.hidden});
+const clean=p=>({id:esc(p.id),n:esc(p.n),a:A[p.a]?p.a:(LEG[p.a]||"prim"),t:T[p.t]?p.t:"other",age:esc(p.age),d:esc(p.d),ds:num(p.ds),len:esc(p.len),loc:esc(p.loc),p:num(p.p),o:num(p.o),seat:Math.max(1,num(p.seat)),left:Math.max(0,num(p.left)),ebP:Math.min(100,Math.max(0,num(p.ebP))),ebN:Math.max(0,Math.round(num(p.ebN))),tg:esc(p.tg),unit:esc(p.unit),img:/^(posters\/[\w.-]+|https:\/\/[^\s"'<>]+|data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+)$/.test(String(p.img||""))?String(p.img):"",ended:!!p.ended||((num(p.de)||num(p.ds))>0&&(num(p.de)||num(p.ds))<todayN()),de:num(p.de),base:!!p.base,x:esc(p.x),inc:(Array.isArray(p.inc)?p.inc:[]).map(esc),hidden:!!p.hidden});
 const byId=id=>P.find(x=>x.id===String(id));
 const rawById=id=>RAW.find(x=>String(x.id)===String(id));
 const setPrograms=list=>{RAW=list;P=list.map(clean);drawTypes();setStats();checkRate();for(const k in cart)if(!byId(k))delete cart[k];render();drawCart();if(isAdmin)drawAdmin()};
@@ -82,13 +82,14 @@ document.addEventListener("click",e=>{
 });
 
 /* ===== program grid ===== */
-const card=p=>{const end=p.ended,pct=!end&&p.o>p.p?Math.round((1-p.p/p.o)*100):0,low=!end&&p.left<=8,w=A[p.a],full=end||p.left<=0;return `<article class="pc">
+const ebLeft=p=>p.ebP>0&&p.ebN>0&&!p.ended?Math.max(0,p.ebN-(p.seat-p.left)):0,ebPrice=p=>Math.round(p.p*(1-p.ebP/100)*100)/100;
+const card=p=>{const end=p.ended,eb=ebLeft(p),pct=eb?p.ebP:!end&&p.o>p.p?Math.round((1-p.p/p.o)*100):0,low=!end&&p.left<=8,w=A[p.a],full=end||p.left<=0;return `<article class="pc">
  <button class="pi" data-v="${p.id}" aria-label="تفاصيل ${p.n}">${p.img?`<span class="pbg" style="background-image:url('${esc(p.img)}')"></span><img class="pimg" src="${esc(p.img)}" alt="" loading="lazy">`:art(p.t)}${end?`<span class="tag e">انتهى</span>`:full?`<span class="tag">مكتمل</span>`:pct?`<span class="tag">خصم ${pct}%</span>`:p.tg?`<span class="tag n">${p.tg}</span>`:""}</button>
  <button class="fav ${fav.includes(p.id)?"on":""}" data-f="${p.id}" aria-label="أضف للمفضلة"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
  <div class="pb"><span class="who" style="background:${w[2]};color:${w[3]}">${w[0]} · ${p.age.replace(/ – /,"–")}${/\d/.test(p.age)?" سنة":""}</span><h3>${p.n}</h3>
  <div class="meta"><span>${p.d}</span><span>${p.len}</span><span>${p.loc}</span></div>${RT[p.id]?`<div class="rt"><span>★</span> ${(RT[p.id].s/RT[p.id].n).toFixed(1)} <small>(${RT[p.id].n} تقييم)</small></div>`:""}
  ${end?`<div class="seat">برنامج سابق أقمناه</div>`:`<div class="seat ${low?"low":""}">${full?"اكتملت المقاعد":low?"باقي "+p.left+" مقاعد فقط":"متبقي "+p.left+" من "+p.seat+" مقعد"}<div class="meter"><i style="width:${Math.min(100,p.left/p.seat*100)}%"></i></div></div>`}
- ${end||!p.p?"":`<div class="pr"><b>${sar(p.p)}</b>${pct?`<s>${sar(p.o)}</s>`:""}${p.unit?`<small>${p.unit}</small>`:""}</div>`}
+ ${end||!p.p?"":`<div class="pr"><b>${sar(eb?ebPrice(p):p.p)}</b>${eb?`<s>${sar(p.p)}</s>`:pct?`<s>${sar(p.o)}</s>`:""}${p.unit?`<small>${p.unit}</small>`:""}</div>${eb?`<div class="ebn">خصم ${p.ebP}% لأول ${p.ebN} طالب · باقي ${eb}</div>`:""}`}
  <button class="btn bl add" data-add="${p.id}" ${full?"disabled":""}>${end?"انتهى البرنامج":full?"مكتمل":"احجز الآن"}</button></div></article>`};
 const render=()=>{
  const q=$("#q").value.trim();
@@ -108,9 +109,10 @@ const save=()=>{for(const k in cart)if(cart[k]<=0||!byId(k))delete cart[k];S("nf
 const add=(id,n=1)=>{const p=byId(id);if(!p||p.ended||p.left<=0)return;cart[id]=Math.min(p.left,(cart[id]||0)+n);save();toast("أُضيف البرنامج إلى سلة الحجوزات ✓")};
 const cleanCode=c=>({code:String(c&&c.code||"").trim().toUpperCase().slice(0,30),type:c&&c.type==="amt"?"amt":"pct",val:Math.max(0,num(c&&c.val)),on:!(c&&c.on===false),pid:c&&c.pid?String(c.pid).slice(0,40):""});
 const findCode=v=>{const k=String(v||"").trim().toUpperCase();return k?CODES.find(c=>c.on&&c.code===k):null};
-const totals=()=>{const ids=Object.keys(cart);let sub=0,sib=0,count=0;for(const k of ids){const p=byId(k),n=cart[k],ln=p.p*n;sub+=ln;count+=n;if(n>=2)sib+=ln*.1}
+const totals=()=>{const ids=Object.keys(cart);let sub=0,sib=0,count=0,ebd=0;for(const k of ids){const p=byId(k),n=cart[k],ln=p.p*n;sub+=ln;count+=n;if(n>=2)sib+=ln*.1;const e=ebLeft(p);if(e)ebd+=Math.min(n,e)*p.p*p.ebP/100}
  const c=findCode(coupon),base=c&&c.pid?ids.filter(k=>String(k)===c.pid).reduce((t,k)=>t+byId(k).p*cart[k],0):sub,cfull=c?(c.type==="amt"?Math.min(base,c.val):base*Math.min(100,c.val)/100):0,useCode=cfull>sib;
- const both=!!(c&&sib);return{ids,sub,sib:useCode?0:sib,cdisc:useCode?cfull:0,code:useCode?c.code:"",tried:c?c.code:"",both,disc:Math.max(sib,cfull),vat:0,count}};
+ const useEb=ebd>0&&ebd>=Math.max(sib,cfull),nz=[ebd,sib,cfull].filter(x=>x>0).length;
+ return{ids,sub,sib:!useEb&&!useCode?sib:0,cdisc:!useEb&&useCode?cfull:0,ebd:useEb?ebd:0,code:!useEb&&useCode?c.code:"",tried:c?c.code:"",both:nz>1,disc:Math.max(ebd,sib,cfull),vat:0,count}};
 const stuOf=b=>Array.isArray(b.students)&&b.students.length?b.students:String(b.kids||"").split(/\n|،/).map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.split(/\s[–-]\s/);return{name:m[0],age:(m[1]||"").replace(/\s*\(.*$/,"")}});
 const pill=s=>{const x=ST[s]||ST.new;return `<span class="pill" style="--c:${x[1]}">${x[0]}</span>`};
 const mineHtml=()=>mine.length?`<h4 class="sub">حجوزاتي السابقة</h4>`+mine.slice().reverse().map(b=>`<div class="mine"><div><b dir="ltr">${esc(b.ref)}</b> · ${esc((b.lines||[]).map(l=>l.n).join("، "))}<small>${day(b.at)} · ${sar(b.total)}</small></div>${pill(b.status)}</div>`).join(""):"";
@@ -145,8 +147,8 @@ const initStu=()=>{const old=STU.filter(s=>cart[s.pid]);const next=[];for(const 
 const syncCart=()=>{const c={};STU.forEach(s=>c[s.pid]=(c[s.pid]||0)+1);cart=c;S("nf_cart",cart);const n=STU.length;$("#cartN").textContent=n;$("#cartN2").textContent=n};
 const readForm=()=>{document.querySelectorAll("[data-sn]").forEach(i=>{const s=STU[+i.dataset.sn];if(s)s.name=i.value});document.querySelectorAll("[data-sa]").forEach(i=>{const s=STU[+i.dataset.sa];if(s)s.age=i.value});document.querySelectorAll("[data-sp]").forEach(i=>{const s=STU[+i.dataset.sp];if(s)s.pid=i.value});
  ["ph","dist","vals","hlth","gnote"].forEach(k=>{const el=$("#f_"+k);if(el)BK_INFO[k]=el.value})};
-const sumHtml=()=>{const{sub,sib,cdisc,code,both,disc,count}=totals();return `<div class="cp"><input id="cpn" placeholder="كود الخصم (اختياري)" value="${esc(coupon||"")}" aria-label="كود الخصم" dir="auto"><button class="btn ln" id="applyC" type="button">تطبيق</button></div>
- <div class="msg ${disc?"ok":""}" id="cmsg">${both?`لا يُجمع خصمان، طبّقنا لك الأكبر: ${code?"كود "+esc(code):"خصم الإخوة 10%"} ✓`:code?"تم تطبيق الكود "+esc(code)+" ✓":sib?"تم تطبيق خصم الإخوة 10% ✓":""}</div>
+const sumHtml=()=>{const{sub,sib,cdisc,code,both,disc,count,ebd}=totals();const ebName="خصم أول الطلاب";return `<div class="cp"><input id="cpn" placeholder="كود الخصم (اختياري)" value="${esc(coupon||"")}" aria-label="كود الخصم" dir="auto"><button class="btn ln" id="applyC" type="button">تطبيق</button></div>
+ <div class="msg ${disc?"ok":""}" id="cmsg">${both?`لا يُجمع خصمان، طبّقنا لك الأكبر: ${ebd?ebName:code?"كود "+esc(code):"خصم الإخوة 10%"} ✓`:ebd?"تم تطبيق "+ebName+" ✓":code?"تم تطبيق الكود "+esc(code)+" ✓":sib?"تم تطبيق خصم الإخوة 10% ✓":""}</div>
  <div class="row"><span>المجموع (${count} ${count===1?"طالب":"طلاب"})</span><span>${sar(sub)}</span></div>${disc?`<div class="row" style="color:var(--mint)"><span>الخصم</span><span>− ${sar(disc)}</span></div>`:""}<div class="row t"><span>الإجمالي</span><span>${sar(sub-disc)}</span></div>`};
 const drawForm=()=>{
  initStu();if(!STU.length){drawCart();return}syncCart();
@@ -194,7 +196,7 @@ const confirmBooking=async btn=>{
  const{ids,sub,sib,cdisc,code,disc,count}=totals(),ref="NF-"+Math.floor(10000+Math.random()*90000);
  const kids=STU.map(s=>s.name.trim()+" – "+s.age+(cartPids().length>1?" ("+byId(s.pid).n+")":"")).join("\n");
  const extra=[["الحي",BK_INFO.dist],["قيم",BK_INFO.vals],["صحية",BK_INFO.hlth],["ملاحظات",BK_INFO.gnote]].filter(x=>String(x[1]||"").trim()).map(x=>x[0]+": "+String(x[1]).trim()).join(" | ");
- const item={ref,at:Date.now(),name:("ولي أمر "+STU[0].name.trim().split(/\s+/)[0]).slice(0,80),phone:String(BK_INFO.ph).trim(),kids:kids.slice(0,800),students:STU.map(s=>({pid:s.pid,name:s.name.trim().slice(0,80),age:s.age})),district:String(BK_INFO.dist).trim().slice(0,80),values:String(BK_INFO.vals||"").trim().slice(0,300),health:String(BK_INFO.hlth||"").trim().slice(0,300),gnote:String(BK_INFO.gnote||"").trim().slice(0,300),notes:extra.slice(0,900),tr:"",consent:false,receipt:true,count,coupon:code,sibDisc:Math.round(sib*100)/100,codeDisc:Math.round(cdisc*100)/100,total:Math.round((sub-disc)*100)/100,status:"new",lines:ids.map(k=>{const r=rawById(k);return{pid:String(r.id),n:String(r.n),a:r.a,count:cart[k],price:num(r.p)}})};
+ const item={ref,at:Date.now(),name:("ولي أمر "+STU[0].name.trim().split(/\s+/)[0]).slice(0,80),phone:String(BK_INFO.ph).trim(),kids:kids.slice(0,800),students:STU.map(s=>({pid:s.pid,name:s.name.trim().slice(0,80),age:s.age})),district:String(BK_INFO.dist).trim().slice(0,80),values:String(BK_INFO.vals||"").trim().slice(0,300),health:String(BK_INFO.hlth||"").trim().slice(0,300),gnote:String(BK_INFO.gnote||"").trim().slice(0,300),notes:extra.slice(0,900),tr:"",consent:false,receipt:true,count,coupon:code,sibDisc:Math.round(sib*100)/100,codeDisc:Math.round(cdisc*100)/100,ebDisc:Math.round((totals().ebd||0)*100)/100,total:Math.round((sub-disc)*100)/100,status:"new",lines:ids.map(k=>{const r=rawById(k);return{pid:String(r.id),n:String(r.n),a:r.a,count:cart[k],price:num(r.p)}})};
  btn.disabled=true;btn.textContent="جارٍ رفع الصورة…";
  try{const img=await shrinkImg(f);
   if(live&&uid){await db.doc("receipts/"+uid+"_"+ref).set({uid,ref,img,at:item.at});btn.textContent="جارٍ الحفظ…";
@@ -242,7 +244,7 @@ const openP=id=>{
  $("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="im${p.img?" po":""}">${pic(p)}</div><div class="in"><span class="who" style="background:${w[2]};color:${w[3]}">${w[0]} · ${p.age}</span><h3>${p.n}</h3><p style="margin:0">${p.x}</p>
  <div class="meta" style="font-size:15px"><span><b>الموعد:</b> ${p.d}</span><span><b>المدة:</b> ${p.len}</span><span><b>المكان:</b> ${p.loc}</span></div>
  ${p.inc.length?`<b>يشمل البرنامج:</b><ul>${p.inc.map(i=>`<li>${i}</li>`).join("")}</ul>`:""}
- ${p.ended||!p.p?"":`<div class="pr"><b style="font-size:24px">${sar(p.p)}</b>${p.o>p.p?`<s>${sar(p.o)}</s>`:""}<small>${p.unit||"للمشارك"}</small></div>`}
+ ${p.ended||!p.p?"":`<div class="pr"><b style="font-size:24px">${sar(ebLeft(p)?ebPrice(p):p.p)}</b>${ebLeft(p)?`<s>${sar(p.p)}</s>`:p.o>p.p?`<s>${sar(p.o)}</s>`:""}<small>${p.unit||"للمشارك"}</small></div>${ebLeft(p)?`<div class="ebn">خصم ${p.ebP}% لأول ${p.ebN} طالب · باقي ${ebLeft(p)} مقعد بالخصم</div>`:""}`}
  ${p.ended?`<p class="msg">هذا برنامج سابق أقمناه، تابعنا لمعرفة موعد النسخة القادمة.</p>`:p.left>0?`<div>عدد المشاركين: <div class="qty"><button id="mp" aria-label="زيادة">+</button><span id="mn">1</span><button id="mm" aria-label="إنقاص">−</button></div></div>
  <button class="btn bl" id="madd">أضف لسلة الحجوزات</button><button class="btn" id="mbuy">احجز مباشرة</button>`:`<p class="msg no">اكتملت المقاعد في هذا البرنامج.</p>`}</div>`;
  $("#modal").classList.add("on");$("#ov").classList.add("on");
@@ -486,6 +488,7 @@ const progForm=id=>{
  <label for="floc">المكان<input id="floc"></label>
  <label for="fp">السعر (ر.س)<input id="fp" type="number" min="0" inputmode="decimal"></label>
  <label for="fseat">عدد مقاعد البرنامج<input id="fseat" type="number" min="1"></label>
+ <div class="full ntbox"><b style="font-size:14px">خصم لأول عدد من الطلاب (اختياري)</b><div class="g2b"><label for="febp">نسبة الخصم %<input id="febp" type="number" min="0" max="100" inputmode="decimal" placeholder="50"></label><label for="febn">لأول كم طالب<input id="febn" type="number" min="0" inputmode="numeric" placeholder="15"></label></div><small class="note" style="text-align:start;margin:0">ينطبق تلقائيًا على أول الطلاب المسجلين، وبعدهم يرجع السعر الطبيعي.</small></div>
  <div class="full ntbox"><b style="font-size:14px">كود خصم لهذا البرنامج (اختياري)</b><div class="g3"><label for="fcc">الكود<input id="fcc" dir="ltr" autocomplete="off" placeholder="KHAYYIM10"></label><label for="fcv">الخصم<input id="fcv" type="number" min="0" inputmode="decimal"></label><label for="fct">النوع<select id="fct"><option value="pct">نسبة %</option><option value="amt">مبلغ ر.س</option></select></label></div></div>
  <label for="ftg">شارة (اختياري)<input id="ftg" placeholder="جديد"></label>
  <label for="funit">وحدة السعر (اختياري)<input id="funit" placeholder="للفرد"></label>
@@ -497,7 +500,7 @@ const progForm=id=>{
  <label class="ck full"><input type="checkbox" id="fh"> إخفاء البرنامج من الموقع</label>
  <div class="msg no full" id="pmsg"></div>
  <button class="btn bl full" type="submit">حفظ البرنامج</button></form></div>`;
- const f={fn:"n",fa:"a",ft:"t",fage:"age",floc:"loc",fp:"p",fseat:"seat",ftg:"tg",funit:"unit",fx:"x"};
+ const f={fn:"n",fa:"a",ft:"t",fage:"age",floc:"loc",fp:"p",fseat:"seat",febp:"ebP",febn:"ebN",ftg:"tg",funit:"unit",fx:"x"};
  for(const k in f)$("#"+k).value=r[f[k]]??"";
  $("#finc").value=(r.inc||[]).join("\n");$("#fh").checked=!!r.hidden;$("#fend").checked=!!r.ended;
  if(r.ds){const s=String(r.ds);$("#fds").value=s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8)}
@@ -524,7 +527,7 @@ const progForm=id=>{
    const k="nt"+Date.now().toString(36),list=[...XT,{k,n:nn.slice(0,40),logo}];
    if(live){try{await db.doc("settings/types").set({list})}catch(err){$("#pmsg").textContent="تعذّر حفظ البرنامج الجديد، تأكد من صلاحياتك.";return}}
    applyTypes(list);o.t=k}
-  ["p","seat"].forEach(k=>o[k]=num(o[k]));if(o.seat<1)o.seat=1;o.o=0;
+  ["p","seat","ebP","ebN"].forEach(k=>o[k]=num(o[k]));o.ebP=Math.min(100,Math.max(0,o.ebP));o.ebN=Math.max(0,Math.round(o.ebN));if(!o.ebP||!o.ebN){o.ebP=0;o.ebN=0}if(o.seat<1)o.seat=1;o.o=0;
   o.left=id?Math.max(0,Math.min(o.seat,num(r.left)+o.seat-num(r.seat))):o.seat;
   o.img=newImg===null?(r.img||""):newImg;
   const ccode=$("#fcc").value.trim().toUpperCase(),cval=num($("#fcv").value);
