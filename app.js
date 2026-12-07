@@ -145,16 +145,16 @@ const ages=pid=>{const p=byId(pid);if(!p)return[];const m=String(p.age||"").matc
 const cartPids=()=>Object.keys(cart).filter(k=>byId(k));
 const initStu=()=>{const old=STU.filter(s=>cart[s.pid]);const next=[];for(const k of cartPids()){const have=old.filter(s=>s.pid===k);for(let i=0;i<cart[k];i++)next.push(have[i]||{pid:k,name:"",age:""})}STU=next.length?next:STU};
 const syncCart=()=>{const c={};STU.forEach(s=>c[s.pid]=(c[s.pid]||0)+1);cart=c;S("nf_cart",cart);const n=STU.length;$("#cartN").textContent=n;$("#cartN2").textContent=n};
-const readForm=()=>{document.querySelectorAll("[data-sn]").forEach(i=>{const s=STU[+i.dataset.sn];if(s)s.name=i.value});document.querySelectorAll("[data-sa]").forEach(i=>{const s=STU[+i.dataset.sa];if(s)s.age=i.value});document.querySelectorAll("[data-sp]").forEach(i=>{const s=STU[+i.dataset.sp];if(s)s.pid=i.value});document.querySelectorAll("[data-ssc]").forEach(i=>{const s=STU[+i.dataset.ssc];if(s)s.school=i.value});
- ["ph","dist","vals","hlth","gnote"].forEach(k=>{const el=$("#f_"+k);if(el)BK_INFO[k]=el.value})};
+const readForm=()=>{document.querySelectorAll("[data-sn]").forEach(i=>{const s=STU[+i.dataset.sn];if(s)s.name=i.value});document.querySelectorAll("[data-sa]").forEach(i=>{const s=STU[+i.dataset.sa];if(s)s.age=i.value});document.querySelectorAll("[data-sp]").forEach(i=>{const s=STU[+i.dataset.sp];if(s)s.pid=i.value});
+ ["ph","dist","sch","vals","hlth","gnote"].forEach(k=>{const el=$("#f_"+k);if(el)BK_INFO[k]=el.value})};
 const sumHtml=()=>{const{sub,sib,cdisc,code,both,disc,count,ebd}=totals();const ebName="خصم أول الطلاب";return `<div class="cp"><input id="cpn" placeholder="كود الخصم (اختياري)" value="${esc(coupon||"")}" aria-label="كود الخصم" dir="auto"><button class="btn ln" id="applyC" type="button">تطبيق</button></div>
  <div class="msg ${disc?"ok":""}" id="cmsg">${both?`لا يُجمع خصمان، طبّقنا لك الأكبر: ${ebd?ebName:code?"كود "+esc(code):"خصم الإخوة 10%"} ✓`:ebd?"تم تطبيق "+ebName+" ✓":code?"تم تطبيق الكود "+esc(code)+" ✓":sib?"تم تطبيق خصم الإخوة 10% ✓":""}</div>
  <div class="row"><span>المجموع (${count} ${count===1?"طالب":"طلاب"})</span><span>${sar(sub)}</span></div>${disc?`<div class="row" style="color:var(--mint)"><span>الخصم</span><span>− ${sar(disc)}</span></div>`:""}<div class="row t"><span>الإجمالي</span><span>${sar(sub-disc)}</span></div>`};
-const prevStu=()=>{const out=[],seen=new Set();[...mine].sort((a,b)=>num(b.at)-num(a.at)).forEach(b=>{if(b.status==="rejected")return;stuOf(b).forEach(x=>{const n=String(x.name||"").trim();if(!n||n==="—"||seen.has(n))return;seen.add(n);out.push({name:n,age:x.age||"",school:x.school||"",phone:b.phone||"",dist:b.district||""})})});return out.slice(0,6)};
+const prevStu=()=>{const out=[],seen=new Set();[...mine].sort((a,b)=>num(b.at)-num(a.at)).forEach(b=>{if(b.status==="rejected")return;stuOf(b).forEach(x=>{const n=String(x.name||"").trim();if(!n||n==="—"||seen.has(n))return;seen.add(n);out.push({name:n,age:x.age||"",school:x.school||b.school||"",phone:b.phone||"",dist:b.district||""})})});return out.slice(0,6)};
 const fillPrev=()=>{const sel=[...document.querySelectorAll("[data-prev]")].filter(i=>i.checked).map(i=>prevStu()[+i.dataset.prev]).filter(Boolean);readForm();BK_INFO.asked=1;if(!sel.length){drawForm();return}
  const box=$("#prevq");box.innerHTML=`<div class="prevload"><span class="spin"></span><b>جاري إضافة البيانات</b><small>يرجى التأكد من صحتها قبل إتمام الطلب</small></div>`;
- setTimeout(()=>{const pid=(STU[0]&&STU[0].pid)||cartPids()[0];sel.forEach((x,i)=>{const s=STU[i]||(STU[i]={pid,name:"",age:""});const ag=ages(s.pid);s.name=x.name;s.age=ag.includes(x.age)?x.age:"";s.school=x.school});
-  const last=sel[0];if(last.phone&&!String(BK_INFO.ph||"").trim())BK_INFO.ph=String(last.phone).replace(/^966/,"0");if(last.dist&&!String(BK_INFO.dist||"").trim())BK_INFO.dist=last.dist;
+ setTimeout(()=>{const pid=(STU[0]&&STU[0].pid)||cartPids()[0];sel.forEach((x,i)=>{const s=STU[i]||(STU[i]={pid,name:"",age:""});const ag=ages(s.pid);s.name=x.name;s.age=ag.includes(x.age)?x.age:""});
+  const last=sel[0];if(last.phone&&!String(BK_INFO.ph||"").trim())BK_INFO.ph=String(last.phone).replace(/^966/,"0");if(last.dist&&!String(BK_INFO.dist||"").trim())BK_INFO.dist=last.dist;if(last.school&&!String(BK_INFO.sch||"").trim())BK_INFO.sch=last.school;
   syncCart();drawForm();const m=$("#fmsg");if(m){m.className="msg ok";m.textContent="تمت تعبئة البيانات السابقة، راجعها قبل تأكيد المعلومات"+(STU.some(s=>!s.age)?" (اختر المرحلة العمرية من جديد)":"")}},2500)};
 const drawForm=()=>{
  initStu();if(!STU.length){drawCart();return}syncCart();
@@ -166,11 +166,11 @@ const drawForm=()=>{
  ${STU.map((s,i)=>{const p=byId(s.pid);return `<fieldset class="stu"><legend>الطالب ${i+1}${i?` <button type="button" class="rm" data-rmstu="${i}">حذف</button>`:""}</legend>
   ${multi?`<label>البرنامج<select data-sp="${i}">${cartPids().map(k=>`<option value="${k}" ${k===s.pid?"selected":""}>${byId(k).n}</option>`).join("")}</select></label>`:""}
   <label>اسم الطالب الثلاثي<input data-sn="${i}" value="${esc(s.name)}" autocomplete="off" placeholder="مثال: محمد أحمد العتيبي"></label>
-  <label>المرحلة العمرية<select data-sa="${i}"><option value="">اختر العمر</option>${ages(s.pid).map(a=>`<option ${a===s.age?"selected":""}>${a}</option>`).join("")}</select></label>
-  <label>المدرسة<input data-ssc="${i}" value="${esc(s.school||"")}" autocomplete="off" placeholder="اسم مدرسة الطالب"></label></fieldset>`}).join("")}
+  <label>المرحلة العمرية<select data-sa="${i}"><option value="">اختر العمر</option>${ages(s.pid).map(a=>`<option ${a===s.age?"selected":""}>${a}</option>`).join("")}</select></label></fieldset>`}).join("")}
  <button type="button" class="addstu" id="addStu">+ إضافة طالب آخر</button>
  <label for="f_ph">رقم ولي الأمر (واتساب)<input id="f_ph" inputmode="tel" placeholder="05xxxxxxxx" dir="ltr" style="text-align:right" value="${esc(BK_INFO.ph||"")}"></label>
  <label for="f_dist">الحي السكني<input id="f_dist" value="${esc(BK_INFO.dist||"")}"></label>
+ <label for="f_sch">المدرسة<input id="f_sch" value="${esc(BK_INFO.sch||"")}" autocomplete="off" placeholder="اسم مدرسة الطالب"></label>
  <label for="f_vals">قيم تود غرسها في الابن (اختياري)<textarea id="f_vals" rows="1" class="grow">${esc(BK_INFO.vals||"")}</textarea></label>
  <label for="f_hlth">ملاحظات صحية أو غذائية (اختياري)<textarea id="f_hlth" rows="1" class="grow">${esc(BK_INFO.hlth||"")}</textarea></label>
  <label for="f_gnote">ملاحظات<textarea id="f_gnote" rows="1" class="grow">${esc(BK_INFO.gnote||"")}</textarea></label>
@@ -180,9 +180,10 @@ const drawForm=()=>{
  document.querySelectorAll("#bf .grow").forEach(grow);
 };
 const validInfo=()=>{readForm();
- for(const s of STU){if(String(s.name).trim().split(/\s+/).filter(Boolean).length<3)return"اكتب اسم الطالب الثلاثي لكل طالب";if(!s.age)return"اختر المرحلة العمرية لكل طالب";if(!String(s.school||"").trim())return"اكتب مدرسة كل طالب"}
+ for(const s of STU){if(String(s.name).trim().split(/\s+/).filter(Boolean).length<3)return"اكتب اسم الطالب الثلاثي لكل طالب";if(!s.age)return"اختر المرحلة العمرية لكل طالب"}
  if(!/^\d{10,15}$/.test(intl(BK_INFO.ph)))return"رقم ولي الأمر غير صحيح، تأكد منه";
  if(!String(BK_INFO.dist||"").trim())return"اكتب الحي السكني";
+ if(!String(BK_INFO.sch||"").trim())return"اكتب اسم المدرسة";
  for(const k of cartPids()){const p=byId(k);if(cart[k]>p.left)return"المقاعد المتبقية في "+p.n+" "+p.left+" فقط"}
  return""};
 const bankRow=(l,v)=>v?`<div class="bk"><div><span>${l}</span><b dir="ltr">${esc(v)}</b></div><button type="button" class="mini cpy" data-cp="${esc(v)}">نسخ</button></div>`:"";
@@ -204,7 +205,7 @@ const confirmBooking=async btn=>{
  const{ids,sub,sib,cdisc,code,disc,count}=totals(),ref="NF-"+Math.floor(10000+Math.random()*90000);
  const kids=STU.map(s=>s.name.trim()+" – "+s.age+(cartPids().length>1?" ("+byId(s.pid).n+")":"")).join("\n");
  const extra=[["الحي",BK_INFO.dist],["قيم",BK_INFO.vals],["صحية",BK_INFO.hlth],["ملاحظات",BK_INFO.gnote]].filter(x=>String(x[1]||"").trim()).map(x=>x[0]+": "+String(x[1]).trim()).join(" | ");
- const item={ref,at:Date.now(),name:("ولي أمر "+STU[0].name.trim().split(/\s+/)[0]).slice(0,80),phone:String(BK_INFO.ph).trim(),kids:kids.slice(0,800),students:STU.map(s=>({pid:s.pid,name:s.name.trim().slice(0,80),age:s.age,school:String(s.school||"").trim().slice(0,80)})),district:String(BK_INFO.dist).trim().slice(0,80),values:String(BK_INFO.vals||"").trim().slice(0,300),health:String(BK_INFO.hlth||"").trim().slice(0,300),gnote:String(BK_INFO.gnote||"").trim().slice(0,300),notes:extra.slice(0,900),tr:"",consent:false,receipt:true,count,coupon:code,sibDisc:Math.round(sib*100)/100,codeDisc:Math.round(cdisc*100)/100,ebDisc:Math.round((totals().ebd||0)*100)/100,total:Math.round((sub-disc)*100)/100,status:"new",lines:ids.map(k=>{const r=rawById(k);return{pid:String(r.id),n:String(r.n),a:r.a,count:cart[k],price:num(r.p)}})};
+ const item={ref,at:Date.now(),name:("ولي أمر "+STU[0].name.trim().split(/\s+/)[0]).slice(0,80),phone:String(BK_INFO.ph).trim(),kids:kids.slice(0,800),students:STU.map(s=>({pid:s.pid,name:s.name.trim().slice(0,80),age:s.age,school:String(BK_INFO.sch||"").trim().slice(0,80)})),school:String(BK_INFO.sch||"").trim().slice(0,80),district:String(BK_INFO.dist).trim().slice(0,80),values:String(BK_INFO.vals||"").trim().slice(0,300),health:String(BK_INFO.hlth||"").trim().slice(0,300),gnote:String(BK_INFO.gnote||"").trim().slice(0,300),notes:extra.slice(0,900),tr:"",consent:false,receipt:true,count,coupon:code,sibDisc:Math.round(sib*100)/100,codeDisc:Math.round(cdisc*100)/100,ebDisc:Math.round((totals().ebd||0)*100)/100,total:Math.round((sub-disc)*100)/100,status:"new",lines:ids.map(k=>{const r=rawById(k);return{pid:String(r.id),n:String(r.n),a:r.a,count:cart[k],price:num(r.p)}})};
  btn.disabled=true;btn.textContent="جارٍ رفع الصورة…";
  try{const img=await shrinkImg(f);
   if(live&&uid){await db.doc("receipts/"+uid+"_"+ref).set({uid,ref,img,at:item.at});btn.textContent="جارٍ الحفظ…";
