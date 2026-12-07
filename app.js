@@ -71,7 +71,7 @@ sl.addEventListener("pointerdown",()=>clearInterval(auto));
 
 /* ===== audience + type filters ===== */
 const audIcon={prim:"sport",lowp:"science",upp:"trip",mid:"tech",high:"lead",girls:"art"};
-$("#aud").innerHTML=Object.keys(A).filter(k=>k!=="lowp"&&k!=="upp").map(k=>`<button class="au" data-a="${k}" style="background:${A[k][4]};--c:${A[k][2]}"><div><b>${A[k][0]}</b><span>${A[k][1]}</span></div>${k==="girls"?`<img class="wl" src="waha.webp" alt="واحة">`:`<svg viewBox="40 20 120 110">${icon[audIcon[k]]}</svg>`}</button>`).join("");
+$("#aud").innerHTML=Object.keys(A).filter(k=>k!=="lowp"&&k!=="upp").map(k=>`<button class="au" data-a="${k}" style="background:${A[k][4]};--c:${A[k][2]}"><div>${k==="girls"?`<small class="wk">واحة</small>`:""}<b>${A[k][0]}</b><span>${A[k][1]}</span></div>${k==="girls"?`<img class="wl" src="waha.webp" alt="واحة">`:`<svg viewBox="40 20 120 110">${icon[audIcon[k]]}</svg>`}</button>`).join("");
 const drawTypes=()=>{$("#types").innerHTML=Object.keys(T).filter(k=>T[k][3]||P.some(p=>p.t===k&&!p.hidden)).map(k=>`<button class="ty${typ===k?" on":""}" data-t="${k}"><span>${T[k][3]?`<img src="${T[k][3]}" alt="شعار ${T[k][0]}"${/^nt/.test(k)?' class="cx"':""}>`:art(k)}</span><em>${T[k][0]}</em></button>`).join("")};
 const setF=(a,t)=>{if(a!==undefined)aud=a;if(t!==undefined)typ=t;document.querySelectorAll(".au").forEach(b=>b.classList.toggle("on",b.dataset.a===aud));document.querySelectorAll(".ty").forEach(b=>b.classList.toggle("on",b.dataset.t===typ));render()};
 document.addEventListener("click",e=>{
