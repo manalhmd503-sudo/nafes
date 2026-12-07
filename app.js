@@ -375,12 +375,12 @@ const progSum=id=>{const r=rawById(id),p=byId(id);if(!r)return;const rows=progRo
  ${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>اسم الطالب</th><th>العمر</th><th>الحي</th><th>جوال ولي الأمر</th><th>رقم الحجز</th><th>تاريخ التسجيل</th><th>الحالة</th></tr></thead><tbody>${rows.map((x,i)=>`<tr><td data-l="#">${i+1}</td><td data-l="اسم الطالب">${esc(x.name)}</td><td data-l="العمر">${esc(x.age||"—")}</td><td data-l="الحي">${esc(x.district||"—")}</td><td data-l="الجوال" dir="ltr">${esc(x.phone||"")}</td><td data-l="رقم الحجز" dir="ltr">${esc(x.ref)}</td><td data-l="التاريخ">${day(x.at)}</td><td data-l="الحالة">${pill(x.status)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">ما فيه تسجيل في هذا البرنامج للحين.</div>`}</div></div>`;
  $("#modal").classList.add("on");$("#ov").classList.add("on");$("#mx").onclick=closeAll};
 const phonesOf=rows=>[...new Set(rows.map(x=>intl(x.phone||"")).filter(x=>/^\d{10,15}$/.test(x)))];
-const sendProgMsg=async btn=>{const id=btn.dataset.pid,r=rawById(id),text=($("#pmT").value||"").trim(),ph=phonesOf(progRows(id)),key=L("nf_skey",""),hook=window.NAFES_FB&&NAFES_FB.hook,note=$("#pmN");
+const sendProgMsg=async btn=>{const id=btn.dataset.pid,r=rawById(id),text=($("#pmT").value||"").trim(),ph=phonesOf(progRows(id)),hook=window.NAFES_FB&&NAFES_FB.hook,note=$("#pmN");
  if(!text){note.textContent="اكتب الرسالة أولًا";return}
- if(!hook||!key){note.innerHTML="لازم تحط «مفتاح إرسال الرسائل» مرة وحدة من تبويب «واتساب والإعدادات».";return}
+ const u=window.firebase&&firebase.auth&&firebase.auth().currentUser;if(!hook||!u){note.textContent="سجّل دخول الإدارة أولًا";return}
  if(!confirm("ترسل الرسالة لـ "+ph.length+" ولي أمر في «"+(r?r.n:"")+"»؟"))return;
  btn.disabled=true;btn.textContent="جارٍ الإرسال…";
- try{await fetch(hook,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"pmsg",key,text,phones:ph,program:r?r.n:""})});
+ try{await fetch(hook,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"pmsg",idToken:await u.getIdToken(),text,phones:ph,program:r?r.n:""})});
   $("#pmT").value="";note.textContent="✓ انضافت الرسالة للإرسال. برنامج واتساب على جهاز المؤسسة يرسلها خلال دقيقة تقريبًا، وتشوف التقدم في تبويب «الإعلانات» بالشيت.";btn.textContent="إرسال"}
  catch(e){note.textContent="تعذّر الإرسال، تأكد من الإنترنت وحاول مرة ثانية.";btn.textContent="إرسال"}
  btn.disabled=false};
@@ -405,7 +405,6 @@ const drawWa=()=>{
  <div class="panel"><h3>إعدادات واتساب</h3><form class="fm" id="setF">
   <label for="sWa">رقم واتساب المؤسسة<input id="sWa" dir="ltr" style="text-align:right" inputmode="tel"></label>
   <textarea id="sAcc" hidden></textarea>
-  <label for="sKey">مفتاح إرسال رسائل البرامج<input id="sKey" type="password" autocomplete="off" dir="ltr" placeholder="الصقه هنا مرة وحدة"></label><p class="note" style="text-align:start;margin:0">نفس قيمة SENDER_KEY في ملف config.txt داخل مجلد wa-sender. ينحفظ على هذا الجهاز فقط ولا يطلع في الموقع.</p>
   <label for="sAnn">رسالة إعلان البرنامج<textarea id="sAnn" rows="4"></textarea></label>
   <label for="sBkN">اسم البنك<input id="sBkN"></label>
   <label for="sBkH">اسم المستفيد<input id="sBkH"></label>
@@ -433,7 +432,6 @@ const drawAdmin=()=>{
  box.innerHTML=`<div class="empty"><h3>هذه الصفحة للإدارة فقط</h3><p>سجّل الدخول بحساب له صلاحية التعديل على الموقع.</p><a class="btn bl" href="#top">العودة للموقع</a></div>`;return}
  const keep=document.activeElement&&document.activeElement.id;
  box.innerHTML=adminLines()+(tab==="overview"?drawOverview():tab==="bookings"?drawBookings():tab==="programs"?drawPrograms():tab==="codes"?drawCodes():tab==="fin"?drawFin():drawWa());
- if(tab==="wa"&&$("#sKey"))$("#sKey").value=L("nf_skey","");
  if(tab==="wa"){const B=(SET.bank&&(SET.bank.iban||SET.bank.acc))?SET.bank:DEF_SET.bank;$("#sBkN").value=B.name||"";$("#sBkH").value=B.holder||"";$("#sBkA").value=B.acc||"";$("#sBkI").value=B.iban||"";$("#sWa").value=SET.wa;$("#sAcc").value=SET.accept;$("#sAnn").value=SET.announce;$("#sBen").value=num(SET.ben);$("#sRate").value=num(SET.rate)}
  if(keep==="bq"){const i=$("#bq");i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 };
@@ -513,7 +511,7 @@ $("#admin").addEventListener("click",async e=>{
  if(t.id==="cpNums"){copy(recips().map(r=>"+"+r[0]).join("\n"));return}
  if(t.dataset.sent!==undefined)t.classList.add("done");
 });
-$("#admin").addEventListener("input",e=>{if(e.target.id==="bq"){bq=e.target.value.trim();drawAdmin()}if(e.target.id==="sKey"){S("nf_skey",e.target.value.trim())}});
+$("#admin").addEventListener("input",e=>{if(e.target.id==="bq"){bq=e.target.value.trim();drawAdmin()}});
 $("#admin").addEventListener("change",e=>{const id=e.target.id;if(id==="bs"){bs=e.target.value;drawAdmin()}if(id==="bp"){bp=e.target.value;drawAdmin()}if(id==="annP"){annP=e.target.value;drawAdmin()}});
 
 /* ===== parent rating of past programs ===== */

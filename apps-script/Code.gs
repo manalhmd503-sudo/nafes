@@ -164,8 +164,22 @@ function pendingAds_() {
 }
 
 /** رسالة لأولياء أمور برنامج واحد من لوحة الإدارة: تنضاف لتبويب «الإعلانات» بأرقامهم فقط */
+// يتحقق إن المرسل هو مدير الموقع (مسجّل دخول في لوحة الإدارة) بدون أي مفتاح سري
+const FB_API_KEY = 'AIzaSyBA9v9G9VSXovQOl21wF5kDc_6_mFm0Lkk';          // مفتاح Firebase العام للموقع (نفس اللي في firebase-config.js)
+const ADMINS = ['manalhmd503@gmail.com'];
+function adminOk_(idToken) {
+  if (!idToken || String(idToken).length > 4000) return false;
+  try {
+    const r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FB_API_KEY,
+      { method: 'post', contentType: 'application/json', payload: JSON.stringify({ idToken: String(idToken) }), muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) return false;
+    const u = (JSON.parse(r.getContentText()).users || [])[0];
+    return !!(u && u.email && ADMINS.indexOf(String(u.email).toLowerCase()) >= 0);
+  } catch (e) { return false; }
+}
+
 function progMsg_(d) {
-  if (!keyOk_(d.key)) return out('no');
+  if (!adminOk_(d.idToken)) return out('no');
   const text = clip(d.text, 1500).trim(), seen = {};
   const phones = (Array.isArray(d.phones) ? d.phones : []).map(normPhone_).filter(x => /^\d{10,15}$/.test(x) && !seen[x] && (seen[x] = 1)).slice(0, 500);
   if (!text || !phones.length) return out('bad');
