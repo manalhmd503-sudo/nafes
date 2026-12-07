@@ -589,7 +589,7 @@ const openRate=p=>{
 };
 
 /* ===== finance (admin) ===== */
-let FIN=[],ASSETS=null,DL=null,ff={from:"",to:"",pid:"all"};
+let FIN=[],ASSETS=null,DL=null,ff={from:"",to:"",pid:"all",mode:"all",y:new Date().getFullYear(),m:new Date().getMonth()+1};
 const EXPC=["أدوات ومستلزمات","تغذية وضيافة","مكان وإيجار","أجور ومكافآت","نقل ومواصلات","تسويق وتصميم","جوائز وهدايا","أخرى"];
 const OPC=["رواتب","إيجار مقر","اشتراكات وأنظمة","تسويق عام","رسوم حكومية","صيانة","أخرى"];
 const INC=["رعاية","تسجيل خارج الموقع","مبيعات","دعم","أخرى"];
@@ -612,12 +612,15 @@ const finCalc=()=>{
  const rev=list.reduce((s,r)=>s+r.book+r.inc,0)+gen.total,pexp=list.reduce((s,r)=>s+r.exp,0);
  return{list,op,gen,rev,pexp,net:rev-pexp-op.total,pnet:rev-gen.total-pexp};
 };
-const perLabel=()=>ff.from||ff.to?`من ${ff.from||"البداية"} إلى ${ff.to||"اليوم"}`:"كل الفترات";
+const GM=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const setPer=()=>{const p2=n=>String(n).padStart(2,"0");if(ff.mode==="year"){ff.from=ff.y+"-01-01";ff.to=ff.y+"-12-31"}else if(ff.mode==="month"){const last=new Date(ff.y,ff.m,0).getDate();ff.from=ff.y+"-"+p2(ff.m)+"-01";ff.to=ff.y+"-"+p2(ff.m)+"-"+p2(last)}else{ff.from="";ff.to=""}};
+const finYears=()=>{const ys=new Set([new Date().getFullYear()]);FIN.forEach(e=>{const y=+String(isoD(e.date)).slice(0,4);if(y>2000)ys.add(y)});allB().forEach(b=>{const y=new Date(num(b.at)).getFullYear();if(y>2000)ys.add(y)});return [...ys].sort((a,b)=>b-a)};
+const perLabel=()=>ff.mode==="year"?"سنة "+ff.y:ff.mode==="month"?"شهر "+GM[ff.m-1]+" "+ff.y:"عام (كل الفترات)";
 const drawFin=()=>{
  const c=finCalc(),pl=[...P].sort((a,b)=>b.ds-a.ds);
  const ents=FIN.filter(e=>inPer(isoD(e.date))&&(ff.pid==="all"||e.pid===ff.pid)).sort((a,b)=>String(b.date).localeCompare(String(a.date))||num(b.at)-num(a.at));
  return `<div class="tools"><button class="btn bl" data-fin="exp">+ مصروف / فاتورة</button><button class="btn ln" data-fin="inc">+ إيراد</button><button class="btn" data-fin="stmt">القائمة المالية</button></div>
- <div class="tools fl-row"><label class="fl">من<input type="date" id="ffFrom" value="${esc(ff.from)}"></label><label class="fl">إلى<input type="date" id="ffTo" value="${esc(ff.to)}"></label>
+ <div class="tools fl-row"><label class="fl">الفترة<select id="ffMode"><option value="all" ${ff.mode==="all"?"selected":""}>عام</option><option value="year" ${ff.mode==="year"?"selected":""}>سنة</option><option value="month" ${ff.mode==="month"?"selected":""}>شهر</option></select></label>${ff.mode!=="all"?`<label class="fl">السنة<select id="ffY">${finYears().map(y=>`<option value="${y}" ${+ff.y===y?"selected":""}>${y}</option>`).join("")}</select></label>`:""}${ff.mode==="month"?`<label class="fl">الشهر<select id="ffM">${GM.map((n,i)=>`<option value="${i+1}" ${+ff.m===i+1?"selected":""}>${n}</option>`).join("")}</select></label>`:""}
  <label class="fl">البرنامج<select id="ffP"><option value="all">كل البرامج</option>${pl.map(p=>`<option value="${p.id}" ${ff.pid===p.id?"selected":""}>${p.n}</option>`).join("")}</select></label>
  ${ff.from||ff.to||ff.pid!=="all"?`<button class="btn ln" data-fin="clr">مسح الفلتر</button>`:""}</div>
  <div class="kpis"><div class="kpi"><span>إجمالي الإيرادات</span><b style="color:var(--mint)">${sar(c.rev)}</b></div><div class="kpi"><span>مصروفات البرامج</span><b style="color:var(--coral)">${sar(c.pexp)}</b></div>${ff.pid==="all"?`<div class="kpi"><span>المصاريف التشغيلية</span><b style="color:var(--coral)">${sar(c.op.total)}</b></div>`:""}<div class="kpi"><span>${ff.pid==="all"?"صافي الربح":"صافي البرنامج"}</span><b style="color:${c.net<0?"var(--coral)":"var(--blue)"}">${sar(c.net)}</b></div></div>
@@ -700,7 +703,7 @@ $("#admin").addEventListener("click",async e=>{
  const f=t.dataset.fin;
  if(f==="exp"||f==="inc")finForm(f);
  if(f==="stmt")openStmt();
- if(f==="clr"){ff={from:"",to:"",pid:"all"};drawAdmin()}
+ if(f==="clr"){ff={...ff,from:"",to:"",pid:"all",mode:"all"};drawAdmin()}
  if(t.dataset.fedit)finForm(null,t.dataset.fedit);
  if(t.id==="fbOut"){await window.fbAuth.logout();location.hash="";location.reload()}
  if(t.dataset.fview){const x=FIN.find(y=>y.id===t.dataset.fview);if(!x||!x.file)return;const src=x.file.id?"/_blob/"+encodeURIComponent(x.file.id):(/^data:image\/(jpeg|png|webp);base64,/.test(x.file.url)?x.file.url:"");const pdf=/\.pdf$/i.test(x.file.name||"");
@@ -708,7 +711,7 @@ $("#admin").addEventListener("click",async e=>{
   $("#modal").classList.add("on");$("#ov").classList.add("on");$("#mx").onclick=closeAll}
  if(t.dataset.fdel){if(!t.dataset.arm){t.dataset.arm=1;t.textContent="تأكيد الحذف؟";return}const id=t.dataset.fdel;if(!live){FIN=FIN.filter(x=>x.id!==id);drawAdmin();return}try{await db.doc("finance/"+id).delete();toast("تم الحذف")}catch(err){toast("تعذّر الحذف")}}
 });
-$("#admin").addEventListener("change",e=>{const id=e.target.id;if(id==="ffFrom"){ff.from=e.target.value;drawAdmin()}if(id==="ffTo"){ff.to=e.target.value;drawAdmin()}if(id==="ffP"){ff.pid=e.target.value;drawAdmin()}});
+$("#admin").addEventListener("change",e=>{const id=e.target.id;if(id==="ffMode"){ff.mode=e.target.value;setPer();drawAdmin()}if(id==="ffY"){ff.y=+e.target.value;setPer();drawAdmin()}if(id==="ffM"){ff.m=+e.target.value;setPer();drawAdmin()}if(id==="ffP"){ff.pid=e.target.value;drawAdmin()}});
 
 /* ===== phone menu ===== */
 {const mb=$("#menuBtn"),mn=$("#mnav");mn.innerHTML=$("nav.mn").innerHTML;
