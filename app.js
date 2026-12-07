@@ -1,8 +1,11 @@
 {
 /* ===== constants ===== */
-const A={prim:["المرحلة الابتدائية","6 – 12 سنة","#f7931e","#17344a","var(--t2)"],mid:["المرحلة المتوسطة","12 – 15 سنة","#1b75bb","#fff","var(--t1)"],high:["المرحلة الثانوية","15 – 18 سنة","#2f8a50","#fff","var(--t3)"],girls:["الفتيات","جميع الأعمار","#8a5f86","#fff","light-dark(#f4edf4,#2c2130)"]};
+const A={prim:["المرحلة الابتدائية","6 – 12 سنة","#f7931e","#17344a","var(--t2)"],lowp:["الابتدائي الأولية","6 – 9 سنوات","#f7931e","#17344a","var(--t2)"],upp:["الابتدائي العليا","9 – 12 سنة","#e2701a","#fff","var(--t2)"],mid:["المرحلة المتوسطة","12 – 15 سنة","#1b75bb","#fff","var(--t1)"],high:["المرحلة الثانوية","15 – 18 سنة","#2f8a50","#fff","var(--t3)"],girls:["الفتيات","جميع الأعمار","#8a5f86","#fff","light-dark(#f4edf4,#2c2130)"]};
 const LEG={kids:"prim",youth:"high",family:"prim"};
 const T={rafih:["رفّه","#2a8fbf","sport","logo-rafih.webp"],khayyim:["خيّم","#21495a","camp","logo-khayyim.webp"],kharif:["خريف بناء","#8b2f2f","lead","logo-kharif.webp"],takiya:["تكية","#8a4a68","event","logo-takiya.webp"],other:["برامج أخرى","#117a8b","camp",""]};
+const TCOL=["#c0592b","#3a7d44","#6b4fa0","#b8860b","#1f6f8b","#a23e48"];let XT=[];
+const applyTypes=list=>{XT=(Array.isArray(list)?list:[]).filter(x=>x&&/^nt[a-z0-9]{6,16}$/.test(x.k)&&String(x.n||"").trim());const o=T.other;delete T.other;for(const k of Object.keys(T))if(/^nt[a-z0-9]{6,16}$/.test(k))delete T[k];
+ XT.forEach((x,i)=>{const lg=String(x.logo||"");T[x.k]=[esc(String(x.n).trim().slice(0,40)),TCOL[i%TCOL.length],"camp",/^data:image\/(png|webp|jpeg);base64,/.test(lg)||/^https:\/\//.test(lg)?lg:""]});T.other=o};
 const ST={new:["محجوز","#f7931e"],accepted:["مؤكد","#2f8a50"],rejected:["ملغي","#d4483a"]};
 /* shown only when the shared database can't be reached (local preview, signed out) */
 const SAMPLE=[
@@ -67,9 +70,9 @@ const auto=setInterval(()=>{if(!document.body.classList.contains("adm"))goS((cur
 sl.addEventListener("pointerdown",()=>clearInterval(auto));
 
 /* ===== audience + type filters ===== */
-const audIcon={prim:"sport",mid:"tech",high:"lead",girls:"art"};
+const audIcon={prim:"sport",lowp:"science",upp:"trip",mid:"tech",high:"lead",girls:"art"};
 $("#aud").innerHTML=Object.keys(A).map(k=>`<button class="au" data-a="${k}" style="background:${A[k][4]};--c:${A[k][2]}"><div><b>${A[k][0]}</b><span>${A[k][1]}</span></div>${k==="girls"?`<img class="wl" src="waha.webp" alt="واحة">`:`<svg viewBox="40 20 120 110">${icon[audIcon[k]]}</svg>`}</button>`).join("");
-const drawTypes=()=>{$("#types").innerHTML=Object.keys(T).filter(k=>T[k][3]||P.some(p=>p.t===k&&!p.hidden)).map(k=>`<button class="ty${typ===k?" on":""}" data-t="${k}"><span>${T[k][3]?`<img src="${T[k][3]}" alt="شعار ${T[k][0]}">`:art(k)}</span><em>${T[k][0]}</em></button>`).join("")};
+const drawTypes=()=>{$("#types").innerHTML=Object.keys(T).filter(k=>T[k][3]||P.some(p=>p.t===k&&!p.hidden)).map(k=>`<button class="ty${typ===k?" on":""}" data-t="${k}"><span>${T[k][3]?`<img src="${T[k][3]}" alt="شعار ${T[k][0]}"${/^nt/.test(k)?' class="cx"':""}>`:art(k)}</span><em>${T[k][0]}</em></button>`).join("")};
 const setF=(a,t)=>{if(a!==undefined)aud=a;if(t!==undefined)typ=t;document.querySelectorAll(".au").forEach(b=>b.classList.toggle("on",b.dataset.a===aud));document.querySelectorAll(".ty").forEach(b=>b.classList.toggle("on",b.dataset.t===typ));render()};
 document.addEventListener("click",e=>{
  if(e.target.closest("#admin"))return;
@@ -89,7 +92,7 @@ const card=p=>{const end=p.ended,pct=!end&&p.o>p.p?Math.round((1-p.p/p.o)*100):0
  <button class="btn bl add" data-add="${p.id}" ${full?"disabled":""}>${end?"انتهى البرنامج":full?"مكتمل":"احجز الآن"}</button></div></article>`};
 const render=()=>{
  const q=$("#q").value.trim();
- const list=P.filter(p=>!p.hidden&&(aud==="all"||p.a===aud||(aud==="fav"&&fav.includes(p.id)))&&(typ==="all"||p.t===typ)&&(!q||(p.n+T[p.t][0]+A[p.a][0]+p.loc).includes(esc(q))));
+ const list=P.filter(p=>!p.hidden&&(aud==="all"||p.a===aud||(aud==="prim"&&(p.a==="lowp"||p.a==="upp"))||(aud==="fav"&&fav.includes(p.id)))&&(typ==="all"||p.t===typ)&&(!q||(p.n+T[p.t][0]+A[p.a][0]+p.loc).includes(esc(q))));
  const so=$("#sort").value;
  list.sort((a,b)=>(a.ended-b.ended)||(so==="low"?a.p-b.p:so==="high"?b.p-a.p:so==="seats"?a.left-b.left:a.ds-b.ds));
  $("#gt").textContent=(aud==="all"?"كل البرامج":aud==="fav"?"المفضلة":"برامج "+A[aud][0])+(typ!=="all"?" · "+T[typ][0]:"");
@@ -135,7 +138,7 @@ const sendHook=it=>{try{const u=window.NAFES_FB&&window.NAFES_FB.hook;if(!u||Str
 let STU=[],BK_INFO={},PAY=null;
 const yrs=n=>n+(n>=3&&n<=10?" سنوات":" سنة");
 const ages=pid=>{const p=byId(pid);if(!p)return[];const m=String(p.age||"").match(/(\d+)\D+(\d+)/);let lo,hi;
- if(m){lo=+m[1];hi=+m[2]}else{const r={prim:[6,12],mid:[12,15],high:[15,18],girls:[4,18]}[p.a]||[4,18];lo=r[0];hi=r[1]}
+ if(m){lo=+m[1];hi=+m[2]}else{const r={prim:[6,12],lowp:[6,9],upp:[9,12],mid:[12,15],high:[15,18],girls:[4,18]}[p.a]||[4,18];lo=r[0];hi=r[1]}
  const out=[];for(let i=lo;i<=hi&&out.length<20;i++)out.push(yrs(i));if(p.a==="girls"&&!m)out.push("أكبر من 18 سنة");return out};
 const cartPids=()=>Object.keys(cart).filter(k=>byId(k));
 const initStu=()=>{const old=STU.filter(s=>cart[s.pid]);const next=[];for(const k of cartPids()){const have=old.filter(s=>s.pid===k);for(let i=0;i<cart[k];i++)next.push(have[i]||{pid:k,name:"",age:""})}STU=next.length?next:STU};
@@ -448,17 +451,34 @@ const setStatus=async(doc,i,st)=>{
   toast(st==="accepted"?"تم تأكيد الحجز ✓":st==="rejected"?"تم إلغاء الحجز وأُعيدت المقاعد":"رجع الحجز «محجوز»")}catch(e){toast("تعذّر التحديث")}
 };
 const delBooking=async(doc,i)=>{const items=(BK[doc]||[]).filter((_,j)=>j!==i);if(!live){BK[doc]=items;drawAdmin();return}try{await db.doc("bookings/"+doc).set({items})}catch(e){toast("تعذّر الحذف")}};
+const ymd=n=>{const s=String(n);if(!/^\d{8}$/.test(s))return null;return new Date(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8),12)};
+const when=(start,days,time)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(start||""))return null;const n=Math.min(90,Math.max(1,Math.round(num(days)||1)));
+ const a=new Date(start+"T12:00:00"),b=new Date(a);b.setDate(a.getDate()+n-1);
+ const H=d=>{const p=Object.fromEntries(new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-latn",{day:"numeric",month:"long",year:"numeric"}).formatToParts(d).map(x=>[x.type,x.value]));return{d:p.day,m:p.month,y:String(p.year).replace(/\D/g,"")}};
+ const G=d=>({d:d.getDate(),m:new Intl.DateTimeFormat("ar-EG",{month:"long"}).format(d),y:d.getFullYear()});
+ const W=d=>new Intl.DateTimeFormat("ar-SA",{weekday:"long"}).format(d);
+ const rng=(x,y,suf)=>n===1?`${x.d} ${x.m} ${x.y}${suf}`:x.m===y.m&&x.y===y.y?`${x.d} – ${y.d} ${x.m} ${x.y}${suf}`:x.y===y.y?`${x.d} ${x.m} – ${y.d} ${y.m} ${x.y}${suf}`:`${x.d} ${x.m} ${x.y} – ${y.d} ${y.m} ${y.y}${suf}`;
+ const ha=H(a),hb=H(b),ga=G(a),gb=G(b);
+ const d=(n===1?W(a)+" ":"")+rng(ha,hb,"هـ")+" ("+rng(ga,gb,"")+")";
+ const dw=n===1?"يوم واحد":n===2?"يومان":n<=10?n+" أيام":n+" يومًا";
+ const len=dw+(n>1?` (${W(a)} – ${W(b)})`:"")+(String(time||"").trim()?" · "+String(time).trim().slice(0,60):"");
+ const de=b.getFullYear()*10000+(b.getMonth()+1)*100+b.getDate();
+ return{d,len,de,endTxt:W(b)+" "+hb.d+" "+hb.m+" "+hb.y+"هـ ("+gb.d+" "+gb.m+" "+gb.y+")"}};
+const shrinkLogo=f=>new Promise((res,rej)=>{if(!/^image\//.test(f.type))return rej(0);const u=URL.createObjectURL(f),img=new Image();
+ img.onload=()=>{const k=Math.min(1,240/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);let d=c.toDataURL("image/png");if(d.length>180000)d=c.toDataURL("image/webp",.9);res(d)};
+ img.onerror=()=>{URL.revokeObjectURL(u);rej(0)};img.src=u});
 const progForm=id=>{
  const r=id?rawById(id):{a:"prim",t:"camp",seat:20,left:20,p:0,inc:[]};
  $("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="in" style="grid-column:1/-1"><h3>${id?"تعديل البرنامج":"برنامج جديد"}</h3><form class="fm g2" id="pf">
  <label class="full" for="fn">اسم البرنامج<input id="fn" required></label>
  <label for="fa">الفئة<select id="fa">${Object.keys(A).map(k=>`<option value="${k}">${A[k][0]}</option>`).join("")}</select></label>
- <label for="ft">البرنامج<select id="ft">${Object.keys(T).map(k=>`<option value="${k}">${T[k][0]}</option>`).join("")}</select></label>
- <label for="fage">العمر<input id="fage" placeholder="7 – 11"></label>
+ <label for="ft">البرنامج<select id="ft">${Object.keys(T).map(k=>`<option value="${k}">${T[k][0]}</option>`).join("")}<option value="__new">+ برنامج جديد</option></select></label>
+ <div class="full ntbox" id="ntBox" hidden><label for="ntN">اسم البرنامج الجديد (يظهر في الصفحة الرئيسية مع البرامج)<input id="ntN" placeholder="مثال: رحلة"></label><label for="ntL">شعار البرنامج (صورة، يفضّل بدون خلفية)<input id="ntL" type="file" accept="image/*"></label></div>
+ <label for="fage">العمر (حسب الفئة)<input id="fage" readonly></label>
  <label for="fds">تاريخ البداية<input id="fds" type="date"></label>
- <label for="fde">تاريخ النهاية<input id="fde" type="date"></label>
- <label class="full" for="fd">نص الموعد<input id="fd" placeholder="10 – 14 يناير 2027"></label>
- <label for="flen">المدة<input id="flen" placeholder="5 أيام · 8ص – 2م"></label>
+ <label for="fdays">المدة (عدد الأيام)<input id="fdays" type="number" min="1" max="90" value="1" inputmode="numeric"></label>
+ <label class="full" for="ftime">الوقت (اختياري)<input id="ftime" placeholder="4:00 – 8:00 مساءً"></label>
+ <p class="note full dprev" id="dprev"></p>
  <label for="floc">المكان<input id="floc"></label>
  <label for="fp">السعر (ر.س)<input id="fp" type="number" min="0" inputmode="decimal"></label>
  <label for="fo">السعر قبل الخصم (اختياري)<input id="fo" type="number" min="0" inputmode="decimal"></label>
@@ -473,17 +493,28 @@ const progForm=id=>{
  <label class="ck full"><input type="checkbox" id="fh"> إخفاء البرنامج من الموقع</label>
  <div class="msg no full" id="pmsg"></div>
  <button class="btn bl full" type="submit">حفظ البرنامج</button></form></div>`;
- const f={fn:"n",fa:"a",ft:"t",fage:"age",fd:"d",flen:"len",floc:"loc",fp:"p",fo:"o",fseat:"seat",fleft:"left",ftg:"tg",funit:"unit",fx:"x",fimg:"img"};
+ const f={fn:"n",fa:"a",ft:"t",fage:"age",floc:"loc",fp:"p",fo:"o",fseat:"seat",fleft:"left",ftg:"tg",funit:"unit",fx:"x",fimg:"img"};
  for(const k in f)$("#"+k).value=r[f[k]]??"";
  $("#finc").value=(r.inc||[]).join("\n");$("#fh").checked=!!r.hidden;$("#fend").checked=!!r.ended;
  if(r.ds){const s=String(r.ds);$("#fds").value=s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8)}
- if(r.de){const s=String(r.de);$("#fde").value=s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8)}
+ if(r.ds&&r.de){const a=ymd(r.ds),b=ymd(r.de);if(a&&b)$("#fdays").value=Math.max(1,Math.round((b-a)/864e5)+1)}
+ $("#ftime").value=String(r.len||"").includes("·")?String(r.len).split("·").slice(1).join("·").trim():"";
+ const prev=()=>{const w=when($("#fds").value,$("#fdays").value,$("#ftime").value);$("#dprev").innerHTML=w?`الموعد: <b>${esc(w.d)}</b><br>المدة: <b>${esc(w.len)}</b> · ينتهي ${esc(w.endTxt)}`:"اختر تاريخ البداية وعدد الأيام"};
+ ["fds","fdays","ftime"].forEach(k=>$("#"+k).addEventListener("input",prev));prev();
  $("#modal").classList.add("on");$("#ov").classList.add("on");$("#mx").onclick=closeAll;
+ if(!T[r.t])$("#ft").value=id?"other":Object.keys(T)[0];
+ $("#ft").onchange=()=>{$("#ntBox").hidden=$("#ft").value!=="__new"};
+ const ageOf=k=>String(A[k]?A[k][1]:"").replace(/\s*(سنة|سنوات)$/,"");$("#fa").onchange=()=>{$("#fage").value=ageOf($("#fa").value)};$("#fa").onchange();
  $("#pf").onsubmit=async e=>{e.preventDefault();
   const o={};for(const k in f)o[f[k]]=$("#"+k).value.trim();
   if(!o.n){$("#pmsg").textContent="اكتب اسم البرنامج";return}
+  if(o.t==="__new"){const nn=$("#ntN").value.trim();if(!nn){$("#pmsg").textContent="اكتب اسم البرنامج الجديد";return}
+   const lf=$("#ntL").files[0];let logo="";if(lf){try{logo=await shrinkLogo(lf)}catch(err){$("#pmsg").textContent="تعذّرت قراءة صورة الشعار";return}}
+   const k="nt"+Date.now().toString(36),list=[...XT,{k,n:nn.slice(0,40),logo}];
+   if(live){try{await db.doc("settings/types").set({list})}catch(err){$("#pmsg").textContent="تعذّر حفظ البرنامج الجديد، تأكد من صلاحياتك.";return}}
+   applyTypes(list);o.t=k}
   ["p","o","seat","left"].forEach(k=>o[k]=num(o[k]));if(o.seat<1)o.seat=1;o.left=Math.min(o.left,o.seat);
-  o.ds=num(($("#fds").value||"").replace(/-/g,""));o.inc=$("#finc").value.split("\n").map(s=>s.trim()).filter(Boolean);o.hidden=$("#fh").checked;o.ended=$("#fend").checked;o.de=num(($("#fde").value||"").replace(/-/g,""));o.base=!!(id&&r.base);
+  o.ds=num(($("#fds").value||"").replace(/-/g,""));{const w=when($("#fds").value,$("#fdays").value,$("#ftime").value);if(!w){$("#pmsg").textContent="اختر تاريخ البداية وعدد الأيام";return}o.de=w.de;o.d=w.d;o.len=w.len}o.inc=$("#finc").value.split("\n").map(s=>s.trim()).filter(Boolean);o.hidden=$("#fh").checked;o.ended=$("#fend").checked;o.base=!!(id&&r.base);
   const pid=id||"p"+Date.now().toString(36);
   if(!live){const i=RAW.findIndex(x=>x.id===pid);const next={...o,id:pid};if(i>=0)RAW[i]=next;else RAW.push(next);setPrograms(RAW);closeAll();toast("وضع العرض: لم يُحفظ");return}
   try{await db.doc("programs/"+pid).set(o);closeAll();toast("تم حفظ البرنامج ✓")}catch(err){$("#pmsg").textContent="تعذّر الحفظ، تأكد من صلاحياتك."}
@@ -690,6 +721,7 @@ setPrograms([]);$("#loadNote").textContent="جارٍ تحميل البرامج�
  document.querySelectorAll(".adm-only").forEach(x=>x.hidden=!isAdmin);if(location.hash==="#admin")drawAdmin();
  const slow=setTimeout(()=>{$("#loadNote").textContent="تعذّر الوصول للبيانات الآن، المعروض قد لا يكون محدّثًا."},10000);
  db.collection("programs").onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(slow);$("#loadNote").textContent=""}setPrograms(s.docs.map(x=>({...x.data(),id:x.id})))},()=>{clearTimeout(slow)});
+ db.doc("settings/types").onSnapshot(s=>{applyTypes(s.exists&&Array.isArray(s.data().list)?s.data().list:[]);setPrograms(RAW)},()=>{});
  db.doc("settings/codes").onSnapshot(s=>{CODES=s.exists&&Array.isArray(s.data().list)?s.data().list.map(cleanCode).filter(c=>c.code):[];if(!$("#drawer").classList.contains("on")||$("#cpn"))drawCart();if(isAdmin&&tab==="codes")drawAdmin()},()=>{});
  db.collection("ratings").onSnapshot(s=>{RT={};s.docs.forEach(x=>{const r=x.data().r||{};for(const k in r){const v=Math.round(num(r[k]&&r[k].s));if(v<1||v>5)continue;RT[k]=RT[k]||{s:0,n:0};RT[k].s+=v;RT[k].n++}if(x.id===uid){MYR=r;myrLoaded=true}});if(uid)myrLoaded=true;setStats();render();checkRate();if(isAdmin&&tab==="programs")drawAdmin()},()=>{});
  db.doc("settings/main").onSnapshot(s=>{if(s.exists){SET={...DEF_SET,...s.data()};setWa();if(isAdmin&&tab!=="wa")drawAdmin()}},()=>{});
