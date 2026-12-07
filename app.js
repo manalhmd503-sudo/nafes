@@ -36,7 +36,7 @@ let RAW=SAMPLE.slice(),P=[],SET={...DEF_SET};
 let cart=L("nf_cart",{}),fav=L("nf_fav",[]),aud="all",typ="all",coupon=null,CODES=[],RT={},MYR={},myrLoaded=false,mineLoaded=false,rateSkip=[];
 let db=null,uid=null,isAdmin=false,live=false,BK={},mine=L("nf_mine",[]),tab="overview",bq="",bs="all",bp="all";
 const todayN=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
-const clean=p=>({id:esc(p.id),n:esc(p.n),a:A[p.a]?p.a:(LEG[p.a]||"prim"),t:T[p.t]?p.t:"other",age:esc(p.age),d:esc(p.d),ds:num(p.ds),len:esc(p.len),loc:esc(p.loc),p:num(p.p),o:num(p.o),seat:Math.max(1,num(p.seat)),left:Math.max(0,num(p.left)),tg:esc(p.tg),unit:esc(p.unit),img:/^(posters\/[\w.-]+|https:\/\/[^\s"'<>]+)$/.test(String(p.img||""))?String(p.img):"",ended:!!p.ended||((num(p.de)||num(p.ds))>0&&(num(p.de)||num(p.ds))<todayN()),de:num(p.de),base:!!p.base,x:esc(p.x),inc:(Array.isArray(p.inc)?p.inc:[]).map(esc),hidden:!!p.hidden});
+const clean=p=>({id:esc(p.id),n:esc(p.n),a:A[p.a]?p.a:(LEG[p.a]||"prim"),t:T[p.t]?p.t:"other",age:esc(p.age),d:esc(p.d),ds:num(p.ds),len:esc(p.len),loc:esc(p.loc),p:num(p.p),o:num(p.o),seat:Math.max(1,num(p.seat)),left:Math.max(0,num(p.left)),tg:esc(p.tg),unit:esc(p.unit),img:/^(posters\/[\w.-]+|https:\/\/[^\s"'<>]+|data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+)$/.test(String(p.img||""))?String(p.img):"",ended:!!p.ended||((num(p.de)||num(p.ds))>0&&(num(p.de)||num(p.ds))<todayN()),de:num(p.de),base:!!p.base,x:esc(p.x),inc:(Array.isArray(p.inc)?p.inc:[]).map(esc),hidden:!!p.hidden});
 const byId=id=>P.find(x=>x.id===String(id));
 const rawById=id=>RAW.find(x=>String(x.id)===String(id));
 const setPrograms=list=>{RAW=list;P=list.map(clean);drawTypes();setStats();checkRate();for(const k in cart)if(!byId(k))delete cart[k];render();drawCart();if(isAdmin)drawAdmin()};
@@ -106,10 +106,10 @@ $("#sort").onchange=render;
 /* ===== booking cart ===== */
 const save=()=>{for(const k in cart)if(cart[k]<=0||!byId(k))delete cart[k];S("nf_cart",cart);S("nf_fav",fav);drawCart()};
 const add=(id,n=1)=>{const p=byId(id);if(!p||p.ended||p.left<=0)return;cart[id]=Math.min(p.left,(cart[id]||0)+n);save();toast("أُضيف البرنامج إلى سلة الحجوزات ✓")};
-const cleanCode=c=>({code:String(c&&c.code||"").trim().toUpperCase().slice(0,30),type:c&&c.type==="amt"?"amt":"pct",val:Math.max(0,num(c&&c.val)),on:!(c&&c.on===false)});
+const cleanCode=c=>({code:String(c&&c.code||"").trim().toUpperCase().slice(0,30),type:c&&c.type==="amt"?"amt":"pct",val:Math.max(0,num(c&&c.val)),on:!(c&&c.on===false),pid:c&&c.pid?String(c.pid).slice(0,40):""});
 const findCode=v=>{const k=String(v||"").trim().toUpperCase();return k?CODES.find(c=>c.on&&c.code===k):null};
 const totals=()=>{const ids=Object.keys(cart);let sub=0,sib=0,count=0;for(const k of ids){const p=byId(k),n=cart[k],ln=p.p*n;sub+=ln;count+=n;if(n>=2)sib+=ln*.1}
- const c=findCode(coupon),cfull=c?(c.type==="amt"?Math.min(sub,c.val):sub*Math.min(100,c.val)/100):0,useCode=cfull>sib;
+ const c=findCode(coupon),base=c&&c.pid?ids.filter(k=>String(k)===c.pid).reduce((t,k)=>t+byId(k).p*cart[k],0):sub,cfull=c?(c.type==="amt"?Math.min(base,c.val):base*Math.min(100,c.val)/100):0,useCode=cfull>sib;
  const both=!!(c&&sib);return{ids,sub,sib:useCode?0:sib,cdisc:useCode?cfull:0,code:useCode?c.code:"",tried:c?c.code:"",both,disc:Math.max(sib,cfull),vat:0,count}};
 const stuOf=b=>Array.isArray(b.students)&&b.students.length?b.students:String(b.kids||"").split(/\n|،/).map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.split(/\s[–-]\s/);return{name:m[0],age:(m[1]||"").replace(/\s*\(.*$/,"")}});
 const pill=s=>{const x=ST[s]||ST.new;return `<span class="pill" style="--c:${x[1]}">${x[0]}</span>`};
@@ -427,7 +427,7 @@ const drawCodes=()=>`<div class="two"><div class="panel"><h3>إضافة كود �
  <label for="cVal">القيمة<input id="cVal" type="number" min="1" inputmode="decimal" placeholder="مثال: 20"></label>
  <div class="msg no" id="cErr"></div><button class="btn bl" id="addCode" type="button">إضافة الكود</button></form>
  <p class="note" style="text-align:start">خصم الإخوة 10% يُطبَّق تلقائيًا على كل برنامج فيه أكثر من مشارك. لا يُجمع خصمان: إذا أدخل العميل كودًا، يُطبَّق الأكبر بينهما فقط.</p></div>
- <div class="panel"><h3>الأكواد الحالية</h3>${CODES.length?CODES.map((c,i)=>`<div class="rrow"><span><b dir="ltr">${esc(c.code)}</b><small>${c.type==="amt"?"خصم "+sar(c.val):"خصم "+c.val+"%"}${c.on?"":' · <span style="color:var(--coral)">موقوف</span>'}</small></span><span class="acts"><button class="mini" data-ctog="${i}">${c.on?"إيقاف":"تفعيل"}</button><button class="mini del" data-cdel="${i}">حذف</button></span></div>`).join(""):`<p class="note" style="text-align:start">لا توجد أكواد بعد.</p>`}</div></div>`;
+ <div class="panel"><h3>الأكواد الحالية</h3>${CODES.length?CODES.map((c,i)=>`<div class="rrow"><span><b dir="ltr">${esc(c.code)}</b><small>${c.type==="amt"?"خصم "+sar(c.val):"خصم "+c.val+"%"}${c.pid?" · لبرنامج "+((byId(c.pid)||{}).n||"محذوف"):" · لكل البرامج"}${c.on?"":' · <span style="color:var(--coral)">موقوف</span>'}</small></span><span class="acts"><button class="mini" data-ctog="${i}">${c.on?"إيقاف":"تفعيل"}</button><button class="mini del" data-cdel="${i}">حذف</button></span></div>`).join(""):`<p class="note" style="text-align:start">لا توجد أكواد بعد.</p>`}</div></div>`;
 const writeCodes=async list=>{CODES=list.map(cleanCode);if(!live){drawAdmin();drawCart();toast("وضع العرض: لم يُحفظ");return}try{await db.doc("settings/codes").set({list:CODES});toast("تم الحفظ ✓")}catch(e){toast("تعذّر الحفظ")}};
 const drawAdmin=()=>{
  const box=$("#admBody");if(!box)return;
@@ -464,6 +464,9 @@ const when=(start,days,time)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(start||""))return 
  const len=dw+(n>1?` (${W(a)} – ${W(b)})`:"")+(String(time||"").trim()?" · "+String(time).trim().slice(0,60):"");
  const de=b.getFullYear()*10000+(b.getMonth()+1)*100+b.getDate();
  return{d,len,de,endTxt:W(b)+" "+hb.d+" "+hb.m+" "+hb.y+"هـ ("+gb.d+" "+gb.m+" "+gb.y+")"}};
+const shrinkPoster=f=>new Promise((res,rej)=>{if(!/^image\//.test(f.type))return rej(0);const u=URL.createObjectURL(f),img=new Image();
+ img.onload=()=>{const k=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);let q=.85,d=c.toDataURL("image/webp",q);if(!/^data:image\/webp/.test(d))d=c.toDataURL("image/jpeg",q);while(d.length>650000&&q>.4){q-=.1;d=c.toDataURL(/webp/.test(d)?"image/webp":"image/jpeg",q)}res(d)};
+ img.onerror=()=>{URL.revokeObjectURL(u);rej(0)};img.src=u});
 const shrinkLogo=f=>new Promise((res,rej)=>{if(!/^image\//.test(f.type))return rej(0);const u=URL.createObjectURL(f),img=new Image();
  img.onload=()=>{const k=Math.min(1,240/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);let d=c.toDataURL("image/png");if(d.length>180000)d=c.toDataURL("image/webp",.9);res(d)};
  img.onerror=()=>{URL.revokeObjectURL(u);rej(0)};img.src=u});
@@ -477,30 +480,38 @@ const progForm=id=>{
  <label for="fage">العمر (حسب الفئة)<input id="fage" readonly></label>
  <label for="fds">تاريخ البداية<input id="fds" type="date"></label>
  <label for="fdays">المدة (عدد الأيام)<input id="fdays" type="number" min="1" max="90" value="1" inputmode="numeric"></label>
- <label class="full" for="ftime">الوقت (اختياري)<input id="ftime" placeholder="4:00 – 8:00 مساءً"></label>
+ <label for="ft1">يبدأ الساعة (اختياري)<input id="ft1" type="time"></label>
+ <label for="ft2">ينتهي الساعة (اختياري)<input id="ft2" type="time"></label>
  <p class="note full dprev" id="dprev"></p>
  <label for="floc">المكان<input id="floc"></label>
  <label for="fp">السعر (ر.س)<input id="fp" type="number" min="0" inputmode="decimal"></label>
- <label for="fo">السعر قبل الخصم (اختياري)<input id="fo" type="number" min="0" inputmode="decimal"></label>
- <label for="fseat">عدد المقاعد<input id="fseat" type="number" min="1"></label>
- <label for="fleft">المقاعد المتبقية<input id="fleft" type="number" min="0"></label>
+ <label for="fseat">عدد مقاعد البرنامج<input id="fseat" type="number" min="1"></label>
+ <div class="full ntbox"><b style="font-size:14px">كود خصم لهذا البرنامج (اختياري)</b><div class="g3"><label for="fcc">الكود<input id="fcc" dir="ltr" autocomplete="off" placeholder="KHAYYIM10"></label><label for="fcv">الخصم<input id="fcv" type="number" min="0" inputmode="decimal"></label><label for="fct">النوع<select id="fct"><option value="pct">نسبة %</option><option value="amt">مبلغ ر.س</option></select></label></div></div>
  <label for="ftg">شارة (اختياري)<input id="ftg" placeholder="جديد"></label>
  <label for="funit">وحدة السعر (اختياري)<input id="funit" placeholder="للفرد"></label>
  <label class="full" for="fx">الوصف<textarea id="fx" rows="3"></textarea></label>
  <label class="full" for="finc">يشمل البرنامج (كل بند في سطر)<textarea id="finc" rows="3"></textarea></label>
- <label class="full" for="fimg">صورة الإعلان (رابط https، اختياري)<input id="fimg" dir="ltr" placeholder="https://…"></label>
+ <label class="full" for="fimgf">صورة الإعلان (اختياري)<input id="fimgf" type="file" accept="image/*"></label>
+ <div class="full imgprev" id="imgPrev"></div>
  <label class="ck full"><input type="checkbox" id="fend"> برنامج منتهٍ (يظهر كسابقة أعمال بدون حجز)</label>
  <label class="ck full"><input type="checkbox" id="fh"> إخفاء البرنامج من الموقع</label>
  <div class="msg no full" id="pmsg"></div>
  <button class="btn bl full" type="submit">حفظ البرنامج</button></form></div>`;
- const f={fn:"n",fa:"a",ft:"t",fage:"age",floc:"loc",fp:"p",fo:"o",fseat:"seat",fleft:"left",ftg:"tg",funit:"unit",fx:"x",fimg:"img"};
+ const f={fn:"n",fa:"a",ft:"t",fage:"age",floc:"loc",fp:"p",fseat:"seat",ftg:"tg",funit:"unit",fx:"x"};
  for(const k in f)$("#"+k).value=r[f[k]]??"";
  $("#finc").value=(r.inc||[]).join("\n");$("#fh").checked=!!r.hidden;$("#fend").checked=!!r.ended;
  if(r.ds){const s=String(r.ds);$("#fds").value=s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8)}
  if(r.ds&&r.de){const a=ymd(r.ds),b=ymd(r.de);if(a&&b)$("#fdays").value=Math.max(1,Math.round((b-a)/864e5)+1)}
- $("#ftime").value=String(r.len||"").includes("·")?String(r.len).split("·").slice(1).join("·").trim():"";
- const prev=()=>{const w=when($("#fds").value,$("#fdays").value,$("#ftime").value);$("#dprev").innerHTML=w?`الموعد: <b>${esc(w.d)}</b><br>المدة: <b>${esc(w.len)}</b> · ينتهي ${esc(w.endTxt)}`:"اختر تاريخ البداية وعدد الأيام"};
- ["fds","fdays","ftime"].forEach(k=>$("#"+k).addEventListener("input",prev));prev();
+ const oldTime=String(r.len||"").includes("·")?String(r.len).split("·").slice(1).join("·").trim():"";
+ {const m=oldTime.match(/^(\d{1,2}):(\d{2})\s*–\s*(\d{1,2}):(\d{2})\s*(صباحًا|مساءً)?$/);if(m){const pm=m[5]==="مساءً",h=x=>{x=+x;if(pm&&x<12)x+=12;return String(x).padStart(2,"0")};$("#ft1").value=h(m[1])+":"+m[2];$("#ft2").value=h(m[3])+":"+m[4]}}
+ const timeTxt=()=>{const a=$("#ft1").value,b=$("#ft2").value;if(!a&&!b)return $("#ft1").dataset.touched?"":oldTime;const f=v=>{if(!v)return"";let[h,mi]=v.split(":").map(Number);const pm=h>=12;h=h%12||12;return{t:h+":"+String(mi).padStart(2,"0"),pm}};const x=f(a),y=f(b);
+  if(x&&y)return x.pm===y.pm?`${x.t} – ${y.t} ${x.pm?"مساءً":"صباحًا"}`:`${x.t} ${x.pm?"م":"ص"} – ${y.t} ${y.pm?"م":"ص"}`;const z=x||y;return (x?"من ":"حتى ")+z.t+" "+(z.pm?"مساءً":"صباحًا")};
+ const cc=CODES.find(c=>id&&c.pid===String(id));if(cc){$("#fcc").value=cc.code;$("#fcv").value=cc.val;$("#fct").value=cc.type}
+ let newImg=null;const showImg=src=>{$("#imgPrev").innerHTML=src?`<img src="${esc(src)}" alt=""><button type="button" class="mini del" id="imgDel">حذف الصورة</button>`:""};showImg(r.img||"");
+ $("#imgPrev").addEventListener("click",e=>{if(e.target.id==="imgDel"){newImg="";$("#fimgf").value="";showImg("")}});
+ $("#fimgf").onchange=async()=>{const f=$("#fimgf").files[0];if(!f)return;$("#pmsg").textContent="جارٍ تجهيز الصورة…";try{newImg=await shrinkPoster(f);showImg(newImg);$("#pmsg").textContent=""}catch(e){$("#pmsg").textContent="تعذّرت قراءة الصورة"}};
+ const prev=()=>{const w=when($("#fds").value,$("#fdays").value,timeTxt());$("#dprev").innerHTML=w?`الموعد: <b>${esc(w.d)}</b><br>المدة: <b>${esc(w.len)}</b> · ينتهي ${esc(w.endTxt)}`:"اختر تاريخ البداية وعدد الأيام"};
+ ["fds","fdays","ft1","ft2"].forEach(k=>$("#"+k).addEventListener("input",()=>{if(k[1]==="t")$("#ft1").dataset.touched=1;prev()}));prev();
  $("#modal").classList.add("on");$("#ov").classList.add("on");$("#mx").onclick=closeAll;
  if(!T[r.t])$("#ft").value=id?"other":Object.keys(T)[0];
  $("#ft").onchange=()=>{$("#ntBox").hidden=$("#ft").value!=="__new"};
@@ -513,11 +524,19 @@ const progForm=id=>{
    const k="nt"+Date.now().toString(36),list=[...XT,{k,n:nn.slice(0,40),logo}];
    if(live){try{await db.doc("settings/types").set({list})}catch(err){$("#pmsg").textContent="تعذّر حفظ البرنامج الجديد، تأكد من صلاحياتك.";return}}
    applyTypes(list);o.t=k}
-  ["p","o","seat","left"].forEach(k=>o[k]=num(o[k]));if(o.seat<1)o.seat=1;o.left=Math.min(o.left,o.seat);
-  o.ds=num(($("#fds").value||"").replace(/-/g,""));{const w=when($("#fds").value,$("#fdays").value,$("#ftime").value);if(!w){$("#pmsg").textContent="اختر تاريخ البداية وعدد الأيام";return}o.de=w.de;o.d=w.d;o.len=w.len}o.inc=$("#finc").value.split("\n").map(s=>s.trim()).filter(Boolean);o.hidden=$("#fh").checked;o.ended=$("#fend").checked;o.base=!!(id&&r.base);
+  ["p","seat"].forEach(k=>o[k]=num(o[k]));if(o.seat<1)o.seat=1;o.o=0;
+  o.left=id?Math.max(0,Math.min(o.seat,num(r.left)+o.seat-num(r.seat))):o.seat;
+  o.img=newImg===null?(r.img||""):newImg;
+  const ccode=$("#fcc").value.trim().toUpperCase(),cval=num($("#fcv").value);
+  if(ccode&&!(cval>0)){$("#pmsg").textContent="اكتب قيمة الخصم للكود";return}
+  if(ccode&&CODES.some(c=>c.code===ccode&&c.pid!==String(id||""))&&!(id&&CODES.some(c=>c.code===ccode&&c.pid===String(id)))){$("#pmsg").textContent="هذا الكود مستخدم، اختر كود ثاني";return}
+  o.ds=num(($("#fds").value||"").replace(/-/g,""));{const w=when($("#fds").value,$("#fdays").value,timeTxt());if(!w){$("#pmsg").textContent="اختر تاريخ البداية وعدد الأيام";return}o.de=w.de;o.d=w.d;o.len=w.len}o.inc=$("#finc").value.split("\n").map(s=>s.trim()).filter(Boolean);o.hidden=$("#fh").checked;o.ended=$("#fend").checked;o.base=!!(id&&r.base);
   const pid=id||"p"+Date.now().toString(36);
-  if(!live){const i=RAW.findIndex(x=>x.id===pid);const next={...o,id:pid};if(i>=0)RAW[i]=next;else RAW.push(next);setPrograms(RAW);closeAll();toast("وضع العرض: لم يُحفظ");return}
-  try{await db.doc("programs/"+pid).set(o);closeAll();toast("تم حفظ البرنامج ✓")}catch(err){$("#pmsg").textContent="تعذّر الحفظ، تأكد من صلاحياتك."}
+  const nc=(()=>{const others=CODES.filter(c=>c.pid!==pid);return ccode?[...others,cleanCode({code:ccode,type:$("#fct").value,val:cval,pid})]:others})();
+  if(!live){CODES=nc;const i=RAW.findIndex(x=>x.id===pid);const next={...o,id:pid};if(i>=0)RAW[i]=next;else RAW.push(next);setPrograms(RAW);closeAll();toast("وضع العرض: لم يُحفظ");return}
+  try{await db.doc("programs/"+pid).set(o);
+   if(JSON.stringify(nc)!==JSON.stringify(CODES))await writeCodes(nc);
+   closeAll();toast("تم حفظ البرنامج ✓")}catch(err){$("#pmsg").textContent="تعذّر الحفظ، تأكد من صلاحياتك."}
  };
 };
 $("#admin").addEventListener("click",async e=>{
