@@ -340,7 +340,7 @@ const allB=()=>Object.entries(BK).flatMap(([doc,items])=>(Array.isArray(items)?i
 const adminLines=()=>`<div class="note" style="text-align:start">${live?"البيانات محفوظة ومتزامنة لحظيًا.":"وضع العرض: لا توجد قاعدة بيانات متصلة، والتعديلات لا تُحفظ."}${window.fbAuth&&window.fbAuth.email()?` · ${esc(window.fbAuth.email())} <button class="mini" id="fbOut" type="button">تسجيل الخروج</button>`:""}</div>`;
 const kpis=list=>{const ben=Math.round(num(SET.ben))+P.filter(p=>!p.base).reduce((t,p)=>t+Math.max(0,num(p.seat)-num(p.left)),0);
  let net=0;try{const sv=ff;ff={from:"",to:"",pid:"all"};net=finCalc().net;ff=sv}catch(e){}
- return [["عدد المستفيدين",ben.toLocaleString("en-US")],["عدد البرامج",P.length],["صافي الإيرادات",sar(net)],["بانتظار التأكيد",list.filter(b=>(b.status||"new")==="new").length]]};
+ return [["عدد المستفيدين",ben.toLocaleString("en-US")],["عدد البرامج",P.length],["بانتظار التأكيد",list.filter(b=>(b.status||"new")==="new").length],["صافي الإيرادات",sar(net)]]};
 const drawOverview=()=>{
  const list=allB(),act=list.filter(b=>b.status!=="rejected");
  const per={};act.forEach(b=>(b.lines||[]).forEach(l=>{per[l.pid]=(per[l.pid]||0)+num(l.count)}));
