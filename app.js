@@ -3,7 +3,7 @@
 const A={prim:["المرحلة الابتدائية","6 – 12 سنة","#f7931e","#17344a","var(--t2)"],mid:["المرحلة المتوسطة","12 – 15 سنة","#1b75bb","#fff","var(--t1)"],high:["المرحلة الثانوية","15 – 18 سنة","#2f8a50","#fff","var(--t3)"],girls:["الفتيات","جميع الأعمار","#8a5f86","#fff","light-dark(#f4edf4,#2c2130)"]};
 const LEG={kids:"prim",youth:"high",family:"prim"};
 const T={rafih:["رفّه","#2a8fbf","sport","logo-rafih.webp"],khayyim:["خيّم","#21495a","camp","logo-khayyim.webp"],kharif:["خريف بناء","#8b2f2f","lead","logo-kharif.webp"],takiya:["تكية","#8a4a68","event","logo-takiya.webp"],other:["برامج أخرى","#117a8b","camp",""]};
-const ST={new:["جديد","#f7931e"],accepted:["مؤكد","#2f8a50"],rejected:["ملغي","#d4483a"]};
+const ST={new:["محجوز","#f7931e"],accepted:["مؤكد","#2f8a50"],rejected:["ملغي","#d4483a"]};
 /* shown only when the shared database can't be reached (local preview, signed out) */
 const SAMPLE=[
  {id:"p1",n:"مخيم المستكشفين الشتوي",a:"prim",t:"camp",age:"7 – 11",d:"10 – 14 يناير 2027",ds:20270110,len:"5 أيام · 8ص – 2م",loc:"الرياض – حي الملقا",p:850,o:950,seat:30,left:8,x:"مغامرات في الطبيعة، بناء خيام، ألعاب جماعية، وأنشطة لتعزيز الاعتماد على النفس.",inc:["وجبتان يوميًا","حقيبة وقميص البرنامج","شهادة مشاركة"]},
@@ -191,7 +191,7 @@ const confirmBooking=async btn=>{
  const{ids,sub,sib,cdisc,code,disc,count}=totals(),ref="NF-"+Math.floor(10000+Math.random()*90000);
  const kids=STU.map(s=>s.name.trim()+" – "+s.age+(cartPids().length>1?" ("+byId(s.pid).n+")":"")).join("\n");
  const extra=[["الحي",BK_INFO.dist],["قيم",BK_INFO.vals],["صحية",BK_INFO.hlth],["ملاحظات",BK_INFO.gnote]].filter(x=>String(x[1]||"").trim()).map(x=>x[0]+": "+String(x[1]).trim()).join(" | ");
- const item={ref,at:Date.now(),name:("ولي أمر "+STU[0].name.trim().split(/\s+/)[0]).slice(0,80),phone:String(BK_INFO.ph).trim(),kids:kids.slice(0,800),students:STU.map(s=>({pid:s.pid,name:s.name.trim().slice(0,80),age:s.age})),district:String(BK_INFO.dist).trim().slice(0,80),values:String(BK_INFO.vals||"").trim().slice(0,300),health:String(BK_INFO.hlth||"").trim().slice(0,300),gnote:String(BK_INFO.gnote||"").trim().slice(0,300),notes:extra.slice(0,900),tr:"",consent:false,receipt:true,count,coupon:code,sibDisc:Math.round(sib*100)/100,codeDisc:Math.round(cdisc*100)/100,total:Math.round((sub-disc)*100)/100,status:"accepted",lines:ids.map(k=>{const r=rawById(k);return{pid:String(r.id),n:String(r.n),a:r.a,count:cart[k],price:num(r.p)}})};
+ const item={ref,at:Date.now(),name:("ولي أمر "+STU[0].name.trim().split(/\s+/)[0]).slice(0,80),phone:String(BK_INFO.ph).trim(),kids:kids.slice(0,800),students:STU.map(s=>({pid:s.pid,name:s.name.trim().slice(0,80),age:s.age})),district:String(BK_INFO.dist).trim().slice(0,80),values:String(BK_INFO.vals||"").trim().slice(0,300),health:String(BK_INFO.hlth||"").trim().slice(0,300),gnote:String(BK_INFO.gnote||"").trim().slice(0,300),notes:extra.slice(0,900),tr:"",consent:false,receipt:true,count,coupon:code,sibDisc:Math.round(sib*100)/100,codeDisc:Math.round(cdisc*100)/100,total:Math.round((sub-disc)*100)/100,status:"new",lines:ids.map(k=>{const r=rawById(k);return{pid:String(r.id),n:String(r.n),a:r.a,count:cart[k],price:num(r.p)}})};
  btn.disabled=true;btn.textContent="جارٍ رفع الصورة…";
  try{const img=await shrinkImg(f);
   if(live&&uid){await db.doc("receipts/"+uid+"_"+ref).set({uid,ref,img,at:item.at});btn.textContent="جارٍ الحفظ…";
@@ -331,7 +331,7 @@ $("#quoteBtn").onclick=openQuote;
 /* ===== ADMIN ===== */
 const allB=()=>Object.entries(BK).flatMap(([doc,items])=>(Array.isArray(items)?items:[]).map((it,i)=>({...it,doc,i}))).sort((a,b)=>num(b.at)-num(a.at));
 const adminLines=()=>`<div class="note" style="text-align:start">${live?"البيانات محفوظة ومتزامنة لحظيًا.":"وضع العرض: لا توجد قاعدة بيانات متصلة، والتعديلات لا تُحفظ."}${window.fbAuth&&window.fbAuth.email()?` · ${esc(window.fbAuth.email())} <button class="mini" id="fbOut" type="button">تسجيل الخروج</button>`:""}</div>`;
-const kpis=list=>{const act=list.filter(b=>b.status!=="rejected");return [["الحجوزات",act.length],["المشاركون",act.reduce((s,b)=>s+num(b.count),0)],["الملغاة",list.filter(b=>b.status==="rejected").length],["إيرادات مؤكدة",sar(list.filter(b=>b.status==="accepted").reduce((s,b)=>s+num(b.total),0))]]};
+const kpis=list=>{const act=list.filter(b=>b.status!=="rejected");return [["الحجوزات",act.length],["المشاركون",act.reduce((s,b)=>s+num(b.count),0)],["بانتظار التأكيد",list.filter(b=>(b.status||"new")==="new").length],["إيرادات مؤكدة",sar(list.filter(b=>b.status==="accepted").reduce((s,b)=>s+num(b.total),0))]]};
 const drawOverview=()=>{
  const list=allB(),act=list.filter(b=>b.status!=="rejected");
  const per={};act.forEach(b=>(b.lines||[]).forEach(l=>{per[l.pid]=(per[l.pid]||0)+num(l.count)}));
@@ -345,7 +345,7 @@ const drawOverview=()=>{
   <div class="panel"><h3>المشاركون حسب الفئة</h3>${Object.keys(A).map(k=>`<div class="hb"><span>${A[k][0]}</span><div class="meter"><i style="width:${(perA[k]||0)/maxA*100}%;background:${A[k][2]}"></i></div><b>${perA[k]||0}</b></div>`).join("")}</div>
  </div>
  <div class="panel"><h3>امتلاء البرامج</h3>${P.length?P.map(p=>{const used=p.seat-p.left;return `<div class="hb wide"><span>${p.n}${p.hidden?" (مخفي)":""}</span><div class="meter"><i style="width:${Math.min(100,used/p.seat*100)}%;background:${used/p.seat>.8?"var(--coral)":"var(--blue)"}"></i></div><b>${used}/${p.seat}</b></div>`}).join(""):`<p class="note">لا توجد برامج.</p>`}
- <p class="note" style="text-align:start">الحجز يتأكد تلقائيًا وتوصل رسالة الواتساب لولي الأمر مباشرة، والمقاعد تُخصم وقت الحجز. وإذا ألغيت حجزًا ترجع مقاعده.</p></div>`;
+ <p class="note" style="text-align:start">الحجز ينحفظ «محجوز» وتوصل رسالة الواتساب لولي الأمر مباشرة، والمقاعد تُخصم وقت الحجز. راجع إيصال التحويل ثم اضغط «تأكيد»، وإذا ألغيت حجزًا ترجع مقاعده.</p></div>`;
 };
 const drawBookings=()=>{
  let list=allB();
@@ -356,8 +356,26 @@ const drawBookings=()=>{
  ${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>رقم الحجز</th><th>تاريخ التسجيل</th><th>اسم الطالب</th><th>العمر</th><th>الحي</th><th>العدد</th><th>الإجمالي</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>${list.map(b=>{const st=stuOf(b);return `<tr><td data-l="رقم الحجز" dir="ltr">${esc(b.ref)}${b.sample?' <small class="note">تجريبي</small>':""}</td><td data-l="تاريخ التسجيل">${day(b.at)}</td><td data-l="اسم الطالب">${st.map(x=>`<span class="sl">${esc(x.name)}</span>`).join("")||"—"}${(b.lines||[]).length>1?`<small>${esc(b.lines.map(l=>l.n).join("، "))}</small>`:""}${b.health?`<small style="color:var(--coral)">صحية: ${esc(b.health)}</small>`:""}</td><td data-l="العمر">${st.map(x=>`<span class="sl">${esc(x.age||"—")}</span>`).join("")||"—"}</td><td data-l="الحي">${esc(b.district||"—")}</td><td data-l="العدد">${num(b.count)}</td><td data-l="الإجمالي" class="nw">${sar(b.total)}</td><td data-l="الحالة">${pill(b.status)}</td><td data-l="إجراءات"><div class="acts">${b.receipt?`<button class="mini" data-rcpt="${esc(b.doc)}" data-rref="${esc(b.ref)}">إيصال التحويل</button>`:""}${b.status!=="accepted"?`<button class="mini ok" data-st="accepted" data-doc="${esc(b.doc)}" data-i="${b.i}">تأكيد</button>`:""}${b.status!=="rejected"?`<button class="mini" data-st="rejected" data-doc="${esc(b.doc)}" data-i="${b.i}">إلغاء الحجز</button>`:""}<a class="mini wa-m" target="_blank" rel="noopener" href="${esc(waLink(b.phone,""))}">محادثة واتساب</a><button class="mini del" data-delb="${esc(b.doc)}" data-i="${b.i}">حذف</button></div></td></tr>`}).join("")}</tbody></table></div>`:`<div class="empty">لا توجد حجوزات مطابقة.</div>`}
  ${BK.demo?`<p class="note" style="text-align:start">البيانات المعلّمة «تجريبي» للعرض فقط. <button class="btn ln" id="clrDemo">حذف البيانات التجريبية</button></p>`:""}`;
 };
+const progRows=id=>{const out=[];for(const b of allB()){if(b.status==="rejected")continue;const ls=(b.lines||[]).filter(l=>String(l.pid)===String(id));if(!ls.length)continue;let st=stuOf(b);if(Array.isArray(b.students)&&b.students.length&&b.students[0].pid!==undefined)st=st.filter(x=>String(x.pid)===String(id));else if((b.lines||[]).length>1)st=st.slice(0,num(ls[0].count));if(!st.length)st=[{name:"—",age:""}];const share=num(b.count)?num(b.total)*num(ls[0].count)/num(b.count):num(b.total);st.forEach((x,k)=>out.push({...x,ref:b.ref,at:b.at,phone:b.phone,district:b.district||"",health:k===0?b.health||"":"",values:k===0?b.values||"":"",status:b.status||"new",paid:k===0?share:0}))}return out};
+const bars=(m,tot)=>{const e=[...m].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0]),"ar",{numeric:true}));const mx=Math.max(1,...e.map(x=>x[1]));return e.length?e.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><i><u style="width:${Math.round(v/mx*100)}%"></u></i><b>${v}</b></div>`).join(""):`<p class="note" style="text-align:start;margin:0">لا توجد بيانات بعد</p>`};
+const progSum=id=>{const r=rawById(id),p=byId(id);if(!r)return;const rows=progRows(id),refs=new Set(rows.map(x=>x.ref)),seat=num(r.seat),left=num(r.left);
+ const cnt=f=>{const m=new Map();rows.forEach(x=>{const k=String(f(x)||"").trim();if(k)m.set(k,(m.get(k)||0)+1)});return m};
+ const ageM=new Map([...cnt(x=>x.age)].sort((a,b)=>parseInt(a[0])-parseInt(b[0])));
+ const conf=new Set(rows.filter(x=>x.status==="accepted").map(x=>x.ref)).size,rev=rows.reduce((s,x)=>s+x.paid,0);
+ const hl=rows.filter(x=>x.health),vl=rows.filter(x=>x.values);
+ $("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="in psum" style="grid-column:1/-1"><h3>ملخص ${esc(r.n)}</h3><p class="note" style="text-align:start;margin:0">${esc(p?p.d:r.d||"")}</p>
+ <div class="kpis">${[["الطلاب المسجلين",rows.filter(x=>x.name!=="—").length||rows.length],["الحجوزات",refs.size],["المؤكدة",conf],["بانتظار التأكيد",refs.size-conf],["المقاعد المتبقية",left+" من "+seat],["الإيرادات",sar(rev)]].map(k=>`<div class="kpi"><span>${k[0]}</span><b>${k[1]}</b></div>`).join("")}</div>
+ <div class="two"><div class="panel"><h4>الأعمار</h4>${bars(ageM)}</div><div class="panel"><h4>الأحياء</h4>${bars(cnt(x=>x.district))}</div></div>
+ ${hl.length?`<div class="panel"><h4>ملاحظات صحية</h4>${hl.map(x=>`<p class="hn"><b>${esc(x.name)}</b> ${esc(x.health)}</p>`).join("")}</div>`:""}
+ ${vl.length?`<div class="panel"><h4>قيم يودّ أولياء الأمور غرسها</h4>${vl.map(x=>`<p class="hn"><b>${esc(x.name)}</b> ${esc(x.values)}</p>`).join("")}</div>`:""}
+ <div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h4 style="margin:0">قائمة الطلاب</h4>${rows.length?`<button class="mini" data-csv="${esc(id)}">تنزيل Excel</button>`:""}</div>
+ ${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>اسم الطالب</th><th>العمر</th><th>الحي</th><th>جوال ولي الأمر</th><th>رقم الحجز</th><th>تاريخ التسجيل</th><th>الحالة</th></tr></thead><tbody>${rows.map((x,i)=>`<tr><td data-l="#">${i+1}</td><td data-l="اسم الطالب">${esc(x.name)}</td><td data-l="العمر">${esc(x.age||"—")}</td><td data-l="الحي">${esc(x.district||"—")}</td><td data-l="الجوال" dir="ltr">${esc(x.phone||"")}</td><td data-l="رقم الحجز" dir="ltr">${esc(x.ref)}</td><td data-l="التاريخ">${day(x.at)}</td><td data-l="الحالة">${pill(x.status)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">ما فيه تسجيل في هذا البرنامج للحين.</div>`}</div></div>`;
+ $("#modal").classList.add("on");$("#ov").classList.add("on");$("#mx").onclick=closeAll};
+const progCsv=id=>{const r=rawById(id);const rows=progRows(id);const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ const csv="﻿"+[["#","اسم الطالب","العمر","الحي","جوال ولي الأمر","رقم الحجز","تاريخ التسجيل","الحالة","ملاحظات صحية","القيم"].map(q).join(",")].concat(rows.map((x,i)=>[i+1,x.name,x.age,x.district,x.phone,x.ref,day(x.at),(ST[x.status]||ST.new)[0],x.health,x.values].map(q).join(","))).join("\r\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="طلاب "+String(r?r.n:id).replace(/[\\/:*?"<>|«»]/g,"").trim()+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
 const drawPrograms=()=>`<div class="tools"><button class="btn bl" id="newP">+ إضافة برنامج</button></div>
- <div class="plist">${P.map(p=>`<div class="prow"><div class="th">${pic(p)}</div><div><b>${p.n}</b><small>${A[p.a][0]} · ${T[p.t][0]} · ${p.d}</small><small>${sar(p.p)} · متبقي ${p.left} من ${p.seat}${p.hidden?' · <span style="color:var(--coral)">مخفي</span>':""}${p.ended?' · منتهٍ':""}</small></div><div class="acts"><button class="mini" data-edit="${p.id}">تعديل</button><button class="mini" data-hide="${p.id}">${p.hidden?"إظهار":"إخفاء"}</button><button class="mini del" data-delp="${p.id}">حذف</button></div></div>`).join("")||`<div class="empty">لا توجد برامج. أضف أول برنامج.</div>`}</div>`;
+ <div class="plist">${P.map(p=>`<div class="prow"><div class="th">${pic(p)}</div><div><b>${p.n}</b><small>${A[p.a][0]} · ${T[p.t][0]} · ${p.d}</small><small>${sar(p.p)} · متبقي ${p.left} من ${p.seat}${p.hidden?' · <span style="color:var(--coral)">مخفي</span>':""}${p.ended?' · منتهٍ':""}</small></div><div class="acts"><button class="mini ok" data-sum="${p.id}">ملخص</button><button class="mini" data-edit="${p.id}">تعديل</button><button class="mini" data-hide="${p.id}">${p.hidden?"إظهار":"إخفاء"}</button><button class="mini del" data-delp="${p.id}">حذف</button></div></div>`).join("")||`<div class="empty">لا توجد برامج. أضف أول برنامج.</div>`}</div>`;
 const recips=()=>{const m=new Map();allB().forEach(b=>{if(b.consent&&b.phone&&!m.has(intl(b.phone)))m.set(intl(b.phone),b.name)});return [...m]};
 let annP=null;
 const drawWa=()=>{
@@ -408,11 +426,11 @@ const writeSet=async()=>{const s={bank:{name:$("#sBkN").value.trim().slice(0,60)
 const setStatus=async(doc,i,st)=>{
  const items=(BK[doc]||[]).map(x=>({...x})),it=items[i];if(!it)return;
  const was=it.status||"new";if(was===st)return;it.status=st;
- const delta=(was==="accepted"?1:0)-(st==="accepted"?1:0);
+ const delta=(was==="rejected"?0:1)-(st==="rejected"?0:1);
  if(!live){BK[doc]=items;if(delta)for(const l of it.lines||[]){const r=rawById(l.pid);if(r)r.left=Math.max(0,num(r.left)+delta*num(l.count))}setPrograms(RAW);toast("تم التحديث");return}
  try{await db.doc("bookings/"+doc).set({items});
   if(delta)for(const l of it.lines||[]){const r=rawById(l.pid);if(r)await db.doc("programs/"+r.id).update({left:Math.max(0,num(r.left)+delta*num(l.count))})}
-  toast(st==="accepted"?"تم تأكيد الحجز ✓":st==="rejected"?"تم إلغاء الحجز وأُعيدت المقاعد":"تم تحديث الحالة")}catch(e){toast("تعذّر التحديث")}
+  toast(st==="accepted"?"تم تأكيد الحجز ✓":st==="rejected"?"تم إلغاء الحجز وأُعيدت المقاعد":"رجع الحجز «محجوز»")}catch(e){toast("تعذّر التحديث")}
 };
 const delBooking=async(doc,i)=>{const items=(BK[doc]||[]).filter((_,j)=>j!==i);if(!live){BK[doc]=items;drawAdmin();return}try{await db.doc("bookings/"+doc).set({items})}catch(e){toast("تعذّر الحذف")}};
 const progForm=id=>{
@@ -463,6 +481,8 @@ $("#admin").addEventListener("click",async e=>{
  if(t.dataset.rcpt){$("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="in" style="grid-column:1/-1"><h3>إيصال التحويل · <span dir="ltr">${esc(t.dataset.rref)}</span></h3><div id="rbox" class="note">جارٍ التحميل…</div></div>`;$("#modal").classList.add("on");$("#ov").classList.add("on");$("#mx").onclick=closeAll;
   try{if(!live)throw 0;const s=await db.doc("receipts/"+t.dataset.rcpt+"_"+t.dataset.rref).get();const d=s.exists?String(s.data().img||""):"";if(/^data:image\/(jpeg|png|webp);base64,/.test(d)){const im=document.createElement("img");im.src=d;im.alt="إيصال التحويل";im.style.cssText="width:100%;border-radius:12px;border:1px solid var(--line)";$("#rbox").replaceWith(im)}else $("#rbox").textContent="الإيصال غير متاح."}catch(e){$("#rbox").textContent="تعذّر تحميل الإيصال."}return}
  if(t.dataset.delb!==undefined){if(t.dataset.arm){delBooking(t.dataset.delb,+t.dataset.i)}else{t.dataset.arm=1;t.textContent="تأكيد الحذف؟"}return}
+ if(t.dataset.sum){progSum(t.dataset.sum);return}
+ if(t.dataset.csv){progCsv(t.dataset.csv);return}
  if(t.dataset.edit){progForm(t.dataset.edit);return}
  if(t.id==="newP"){progForm(null);return}
  if(t.dataset.hide){const r=rawById(t.dataset.hide);if(!live){r.hidden=!r.hidden;setPrograms(RAW);return}try{await db.doc("programs/"+r.id).update({hidden:!r.hidden})}catch(err){toast("تعذّر التحديث")}return}
