@@ -83,13 +83,13 @@ document.addEventListener("click",e=>{
 
 /* ===== program grid ===== */
 const ebLeft=p=>p.ebP>0&&p.ebN>0&&!p.ended?Math.max(0,p.ebN-(p.seat-p.left)):0,ebPrice=p=>Math.round(p.p*(1-p.ebP/100)*100)/100;
-const card=p=>{const end=p.ended,eb=ebLeft(p),pct=eb?p.ebP:!end&&p.o>p.p?Math.round((1-p.p/p.o)*100):0,low=!end&&p.left<=8,w=A[p.a],full=end||p.left<=0;return `<article class="pc">
- <button class="pi" data-v="${p.id}" aria-label="تفاصيل ${p.n}">${p.img?`<span class="pbg" style="background-image:url('${esc(p.img)}')"></span><img class="pimg" src="${esc(p.img)}" alt="" loading="lazy">`:art(p.t)}${end?`<span class="tag e">انتهى</span>`:full?`<span class="tag">مكتمل</span>`:pct?`<span class="tag">خصم ${pct}%</span>`:p.tg?`<span class="tag n">${p.tg}</span>`:""}</button>
+const card=p=>{const end=p.ended,eb=ebLeft(p),pct=eb?p.ebP:0,low=!end&&p.left<=8,w=A[p.a],full=end||p.left<=0;return `<article class="pc">
+ <button class="pi" data-v="${p.id}" aria-label="تفاصيل ${p.n}">${p.img?`<span class="pbg" style="background-image:url('${esc(p.img)}')"></span><img class="pimg" src="${esc(p.img)}" alt="" loading="lazy">`:art(p.t)}${end?`<span class="tag e">انتهى</span>`:full?`<span class="tag">مكتمل</span>`:pct?`<span class="tag">خصم ${pct}%</span>`:p.tg&&!/خصم|%|٪/.test(p.tg)?`<span class="tag n">${p.tg}</span>`:""}</button>
  <button class="fav ${fav.includes(p.id)?"on":""}" data-f="${p.id}" aria-label="أضف للمفضلة"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
  <div class="pb"><span class="who" style="background:${w[2]};color:${w[3]}">${w[0]} · ${p.age.replace(/ – /,"–")}${/\d/.test(p.age)?" سنة":""}</span><h3>${p.n}</h3>
  <div class="meta"><span>${p.d}</span><span>${p.len}</span><span>${p.loc}</span></div>${RT[p.id]?`<div class="rt"><span>★</span> ${(RT[p.id].s/RT[p.id].n).toFixed(1)} <small>(${RT[p.id].n} تقييم)</small></div>`:""}
- ${end?`<div class="seat">برنامج سابق أقمناه</div>`:`<div class="seat ${low?"low":""}">${full?"اكتملت المقاعد":low?"باقي "+p.left+" مقاعد فقط":"متبقي "+p.left+" من "+p.seat+" مقعد"}<div class="meter"><i style="width:${Math.min(100,p.left/p.seat*100)}%"></i></div></div>`}
- ${end||!p.p?"":`<div class="pr"><b>${sar(eb?ebPrice(p):p.p)}</b>${eb?`<s>${sar(p.p)}</s>`:pct?`<s>${sar(p.o)}</s>`:""}${p.unit?`<small>${p.unit}</small>`:""}</div>${eb?`<div class="ebn">خصم ${p.ebP}% لأول ${p.ebN} طالب · باقي ${eb}</div>`:""}`}
+ ${end?`<div class="seat">برنامج سابق أقمناه</div>`:`<div class="seat ${low?"low":""}">${full?"اكتملت المقاعد":low?"باقي "+p.left+" مقاعد فقط":"متبقي "+p.left+" من "+p.seat+" مقعد"}<div class="meter" title="المحجوز ${p.seat-p.left} من ${p.seat}"><i style="width:${Math.max(0,Math.min(100,(p.seat-p.left)/p.seat*100))}%"></i></div></div>`}
+ ${end||!p.p?"":`<div class="pr"><b>${sar(eb?ebPrice(p):p.p)}</b>${eb?`<s>${sar(p.p)}</s>`:""}${p.unit?`<small>${p.unit}</small>`:""}</div>${eb?`<div class="ebn">خصم ${p.ebP}% لأول ${p.ebN} طالب · باقي ${eb}</div>`:""}`}
  <button class="btn bl add" data-add="${p.id}" ${full?"disabled":""}>${end?"انتهى البرنامج":full?"مكتمل":"احجز الآن"}</button></div></article>`};
 const render=()=>{
  const q=$("#q").value.trim();
@@ -244,7 +244,7 @@ const openP=id=>{
  $("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="im${p.img?" po":""}">${pic(p)}</div><div class="in"><span class="who" style="background:${w[2]};color:${w[3]}">${w[0]} · ${p.age}</span><h3>${p.n}</h3><p style="margin:0">${p.x}</p>
  <div class="meta" style="font-size:15px"><span><b>الموعد:</b> ${p.d}</span><span><b>المدة:</b> ${p.len}</span><span><b>المكان:</b> ${p.loc}</span></div>
  ${p.inc.length?`<b>يشمل البرنامج:</b><ul>${p.inc.map(i=>`<li>${i}</li>`).join("")}</ul>`:""}
- ${p.ended||!p.p?"":`<div class="pr"><b style="font-size:24px">${sar(ebLeft(p)?ebPrice(p):p.p)}</b>${ebLeft(p)?`<s>${sar(p.p)}</s>`:p.o>p.p?`<s>${sar(p.o)}</s>`:""}<small>${p.unit||"للمشارك"}</small></div>${ebLeft(p)?`<div class="ebn">خصم ${p.ebP}% لأول ${p.ebN} طالب · باقي ${ebLeft(p)} مقعد بالخصم</div>`:""}`}
+ ${p.ended||!p.p?"":`<div class="pr"><b style="font-size:24px">${sar(ebLeft(p)?ebPrice(p):p.p)}</b>${ebLeft(p)?`<s>${sar(p.p)}</s>`:""}<small>${p.unit||"للمشارك"}</small></div>${ebLeft(p)?`<div class="ebn">خصم ${p.ebP}% لأول ${p.ebN} طالب · باقي ${ebLeft(p)} مقعد بالخصم</div>`:""}`}
  ${p.ended?`<p class="msg">هذا برنامج سابق أقمناه، تابعنا لمعرفة موعد النسخة القادمة.</p>`:p.left>0?`<div>عدد المشاركين: <div class="qty"><button id="mp" aria-label="زيادة">+</button><span id="mn">1</span><button id="mm" aria-label="إنقاص">−</button></div></div>
  <button class="btn bl" id="madd">أضف لسلة الحجوزات</button><button class="btn" id="mbuy">احجز مباشرة</button>`:`<p class="msg no">اكتملت المقاعد في هذا البرنامج.</p>`}</div>`;
  $("#modal").classList.add("on");$("#ov").classList.add("on");
