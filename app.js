@@ -425,6 +425,10 @@ const sendProgMsg=async btn=>{const id=btn.dataset.pid,r=rawById(id),text=($("#p
   $("#pmT").value="";if($("#pmI"))$("#pmI").value="";if($("#pmP"))$("#pmP").innerHTML="";note.textContent="✓ انضافت الرسالة للإرسال. برنامج واتساب على جهاز المؤسسة يرسلها خلال دقيقة تقريبًا، وتشوف التقدم في تبويب «الإعلانات» بالشيت.";btn.textContent="إرسال"}
  catch(e){note.textContent="تعذّر الإرسال، تأكد من الإنترنت وحاول مرة ثانية.";btn.textContent="إرسال"}
  btn.disabled=false};
+const allPhones=()=>[...new Set(allB().filter(b=>b.status!=="rejected").map(b=>intl(b.phone||"")).filter(x=>/^\d{10,15}$/.test(x)))];
+const queueMsg=async({text,file,phones,all,program})=>{const u=window.firebase&&firebase.auth&&firebase.auth().currentUser,hook=window.NAFES_FB&&NAFES_FB.hook;if(!hook||!u)throw new Error("login");
+ let image="";if(file){const img=await shrinkMsgImg(file);const iid=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>"abcdefghijkmnpqrstuvwxyz23456789"[b%32]).join("");await db.doc("msgimg/"+iid).set({img,at:Date.now()});image="fs:"+iid}
+ await fetch(hook,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"pmsg",idToken:await u.getIdToken(),text,phones:phones||[],all:!!all,program:program||"",image})})};
 const progCsv=id=>{const r=rawById(id);const rows=progRows(id);const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
  const csv="﻿"+[["#","اسم الطالب","العمر","المدرسة","الحي","جوال ولي الأمر","رقم الحجز","تاريخ التسجيل","الحالة","ملاحظات صحية","القيم"].map(q).join(",")].concat(rows.map((x,i)=>[i+1,x.name,x.age,x.school||"",x.district,x.phone,x.ref,day(x.at),(ST[x.status]||ST.new)[0],x.health,x.values].map(q).join(","))).join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="طلاب "+String(r?r.n:id).replace(/[\\/:*?"<>|«»]/g,"").trim()+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
@@ -434,20 +438,18 @@ const drawPrograms=()=>`<div class="tools"><button class="btn bl" id="newP">+ إ
 const recips=()=>{const m=new Map();allB().forEach(b=>{if(b.consent&&b.phone&&!m.has(intl(b.phone)))m.set(intl(b.phone),b.name)});return [...m]};
 let annP=null;
 const drawWa=()=>{
- const p=byId(annP)||P[0],r=recips(),raw=p?rawById(p.id):null;
- const msg=name=>raw?fill(SET.announce,{"الاسم":name,"البرنامج":raw.n,"الفئة":A[raw.a]?A[raw.a][0]:"","العمر":raw.age,"الموعد":raw.d,"السعر":sar(raw.p)}):"";
  return `<div class="two">
- <div class="panel"><h3>إعلان برنامج لأولياء الأمور</h3>
-  <label class="fl">البرنامج المُعلن<select id="annP">${P.map(x=>`<option value="${x.id}" ${p&&x.id===p.id?"selected":""}>${x.n}</option>`).join("")}</select></label>
-  <div class="prev">${esc(msg("ولي الأمر"))}</div>
-  <p class="note" style="text-align:start">${r.length} ولي أمر وافقوا على استلام الرسائل. اضغط «إرسال» لكل واحد وتنفتح محادثته في واتساب والرسالة جاهزة.</p>
-  <div class="tools"><button class="btn ln" id="cpMsg">نسخ نص الإعلان</button><button class="btn ln" id="cpNums">نسخ كل الأرقام</button></div>
-  <div class="rlist">${r.map(([ph,name])=>`<div class="rrow"><span>${esc(name)}<small dir="ltr">+${esc(ph)}</small></span><a class="mini wa-m" target="_blank" rel="noopener" data-sent href="${esc(waLink(ph,msg(name)))}">إرسال</a></div>`).join("")||`<div class="empty">لا يوجد أولياء أمور موافقون بعد.</div>`}</div>
+ <div class="panel"><h3>رسالة لجميع أولياء الأمور</h3>
+  <p class="note" style="text-align:start;margin:0">تنرسل من واتساب المؤسسة لكل أولياء الأمور المسجلين (تقريبًا ${allPhones().length} ولي أمر)، ما عدا اللي طلبوا إيقاف الرسائل. ويضاف تحتها سطر «للإيقاف أرسل إيقاف».</p>
+  <textarea id="bcT" rows="5" placeholder="اكتب الرسالة هنا… تقدر تستخدم {الاسم}"></textarea>
+  <label class="pmimg" for="bcI">صورة مع الرسالة (اختياري)<input id="bcI" type="file" accept="image/*"></label><div class="imgprev" id="bcP"></div>
+  <div id="bcBox"><button class="btn" id="bcSend" type="button">إرسال لجميع أولياء الأمور</button></div>
+  <div class="msg" id="bcN"></div>
  </div>
- <div class="panel"><h3>إعدادات واتساب</h3><form class="fm" id="setF">
+ <div class="panel"><h3>الإعدادات</h3><form class="fm" id="setF">
   <label for="sWa">رقم واتساب المؤسسة<input id="sWa" dir="ltr" style="text-align:right" inputmode="tel"></label>
   <textarea id="sAcc" hidden></textarea>
-  <label for="sAnn">رسالة إعلان البرنامج<textarea id="sAnn" rows="4"></textarea></label>
+  <textarea id="sAnn" hidden></textarea>
   <label for="sBkN">اسم البنك<input id="sBkN"></label>
   <label for="sBkH">اسم المستفيد<input id="sBkH"></label>
   <label for="sBkA">رقم الحساب<input id="sBkA" dir="ltr"></label>
@@ -455,8 +457,7 @@ const drawWa=()=>{
   <label for="sBen">عدد المستفيدين (يظهر في الموقع)<input id="sBen" type="number" min="0" inputmode="numeric"></label>
   <label for="sRate">التقييم الأساسي من 5<input id="sRate" type="number" min="0" max="5" step="0.1" inputmode="decimal"></label>
   <p class="note" style="text-align:start;margin:0">العدد الظاهر في الموقع = عدد المستفيدين الأساسي + المشاركين المؤكدين في كل برنامج جديد ينتهي. والتقييم الظاهر = التقييم الأساسي محسوبًا على عدد المستفيدين الأساسي، مدموجًا مع تقييمات أولياء الأمور الجديدة.</p>
-  <p class="note" style="text-align:start;margin:0">المتغيرات: {الاسم} {الرقم} {البرنامج} {الموعد} {العدد} {الفئة} {العمر} {السعر}</p>
-  <button class="btn bl" id="saveSet" type="button">حفظ الإعدادات</button></form></div></div>`;
+    <button class="btn bl" id="saveSet" type="button">حفظ الإعدادات</button></form></div></div>`;
 };
 const drawCodes=()=>`<div class="two"><div class="panel"><h3>إضافة كود خصم</h3><form class="fm" id="cf" onsubmit="return false">
  <label for="cCode">الكود<input id="cCode" dir="ltr" placeholder="NAFES20" autocomplete="off"></label>
@@ -602,9 +603,15 @@ $("#admin").addEventListener("click",async e=>{
  if(t.dataset.cdel!==undefined){if(!t.dataset.arm){t.dataset.arm=1;t.textContent="تأكيد الحذف؟";return}const i=+t.dataset.cdel;writeCodes(CODES.filter((_,j)=>j!==i));return}
  if(t.id==="cpMsg"){const p=rawById(annP)||RAW[0];if(p)copy(fill(SET.announce,{"الاسم":"","البرنامج":p.n,"الفئة":A[p.a]?A[p.a][0]:"","العمر":p.age,"الموعد":p.d,"السعر":sar(p.p)}));return}
  if(t.id==="cpNums"){copy(recips().map(r=>"+"+r[0]).join("\n"));return}
+ if(t.id==="bcSend"){const tx=($("#bcT").value||"").trim(),n=$("#bcN");if(!tx){n.className="msg no";n.textContent="اكتب الرسالة أولًا";return}const f=$("#bcI").files[0];
+  $("#bcBox").innerHTML=`<div class="bcconf"><b>متأكد تبي ترسل هذي الرسالة${f?" مع الصورة":""} لجميع أولياء الأمور (تقريبًا ${allPhones().length})؟</b><div class="pbtns"><button class="btn" id="bcYes" type="button">تأكيد الإرسال</button><button class="btn ln" id="bcNo" type="button">إلغاء</button></div></div>`;return}
+ if(t.id==="bcNo"){$("#bcBox").innerHTML=`<button class="btn" id="bcSend" type="button">إرسال لجميع أولياء الأمور</button>`;return}
+ if(t.id==="bcYes"){const tx=($("#bcT").value||"").trim(),f=$("#bcI").files[0],n=$("#bcN");t.disabled=true;t.textContent="جارٍ الإرسال…";
+  queueMsg({text:tx,file:f,all:true,program:"جميع أولياء الأمور"}).then(()=>{$("#bcT").value="";$("#bcI").value="";$("#bcP").innerHTML="";n.className="msg ok";n.textContent="✓ انضافت الرسالة للإرسال. برنامج واتساب على جهاز المؤسسة يرسلها وحدة وحدة، وتشوف التقدم في تبويب «الإعلانات» بالشيت."}).catch(e=>{n.className="msg no";n.textContent=e.message==="login"?"سجّل دخول الإدارة أولًا":"تعذّر الإرسال، حاول مرة ثانية."}).finally(()=>{$("#bcBox").innerHTML=`<button class="btn" id="bcSend" type="button">إرسال لجميع أولياء الأمور</button>`});return}
  if(t.dataset.sent!==undefined)t.classList.add("done");
 });
 $("#admin").addEventListener("click",e=>{const r=e.target.closest("[data-stu]");if(r)stuCard(r.dataset.stu)});
+$("#admin").addEventListener("change",e=>{if(e.target.id==="bcI"){const f=e.target.files[0],pv=$("#bcP");if(pv)pv.innerHTML=f?`<img src="${URL.createObjectURL(f)}" alt="">`:""}});
 $("#admin").addEventListener("input",e=>{if(e.target.id==="sq"){sq=e.target.value;drawAdmin();const i=$("#sq");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}if(e.target.id==="bq"){bq=e.target.value.trim();drawAdmin()}});
 $("#admin").addEventListener("change",e=>{const id=e.target.id;if(id==="bs"){bs=e.target.value;drawAdmin()}if(id==="bp"){bp=e.target.value;drawAdmin()}if(id==="annP"){annP=e.target.value;drawAdmin()}});
 

@@ -191,7 +191,7 @@ function progMsg_(d) {
   if (!adminOk_(d.idToken)) return out('no');
   const text = clip(d.text, 1500).trim(), seen = {};
   const phones = (Array.isArray(d.phones) ? d.phones : []).map(normPhone_).filter(x => /^\d{10,15}$/.test(x) && !seen[x] && (seen[x] = 1)).slice(0, 500);
-  if (!text || !phones.length) return out('bad');
+  if (!text || (!phones.length && d.all !== true)) return out('bad');   // all = لجميع العملاء الفعّالين
   const sh = tab_(ADS, AHEAD);
   if (sh.getRange(1, AHEAD.length).getValue() !== AHEAD[AHEAD.length - 1]) sh.getRange(1, 1, 1, AHEAD.length).setValues([AHEAD]).setFontWeight('bold');
   const img = /^fs:[a-z0-9]{10,40}$/.test(String(d.image || '')) ? String(d.image) : '';
