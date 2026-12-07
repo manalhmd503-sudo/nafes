@@ -395,7 +395,7 @@ const progCsv=id=>{const r=rawById(id);const rows=progRows(id);const q=v=>'"'+St
  const csv="﻿"+[["#","اسم الطالب","العمر","الحي","جوال ولي الأمر","رقم الحجز","تاريخ التسجيل","الحالة","ملاحظات صحية","القيم"].map(q).join(",")].concat(rows.map((x,i)=>[i+1,x.name,x.age,x.district,x.phone,x.ref,day(x.at),(ST[x.status]||ST.new)[0],x.health,x.values].map(q).join(","))).join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="طلاب "+String(r?r.n:id).replace(/[\\/:*?"<>|«»]/g,"").trim()+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
 const drawPrograms=()=>`<div class="tools"><button class="btn bl" id="newP">+ إضافة برنامج</button></div>
- <div class="plist">${P.map(p=>`<div class="prow"><div class="th">${pic(p)}</div><div><b>${p.n}</b><small>${A[p.a][0]} · ${T[p.t][0]} · ${p.d}</small><small>${sar(p.p)} · متبقي ${p.left} من ${p.seat}${p.hidden?' · <span style="color:var(--coral)">مخفي</span>':""}${p.ended?' · منتهٍ':""}</small></div><div class="acts"><button class="mini ok" data-sum="${p.id}">ملخص</button><button class="mini" data-edit="${p.id}">تعديل</button><button class="mini" data-hide="${p.id}">${p.hidden?"إظهار":"إخفاء"}</button><button class="mini del" data-delp="${p.id}">حذف</button></div></div>`).join("")||`<div class="empty">لا توجد برامج. أضف أول برنامج.</div>`}</div>`;
+ ${(()=>{const ks=Object.keys(T).filter(k=>P.some(p=>p.t===k));return ks.length?ks.map(k=>{const ps=P.filter(p=>p.t===k);return `<h3 class="trk">مسار ${T[k][0]} <small>(${ps.length} ${ps.length===1?"برنامج":ps.length===2?"برنامجان":"برامج"})</small></h3><div class="plist">${ps.map(p=>`<div class="prow"><div class="th">${pic(p)}</div><div><b>${p.n}</b><small>${A[p.a][0]} · ${p.d}</small><small>${sar(p.p)} · متبقي ${p.left} من ${p.seat}${p.hidden?' · <span style="color:var(--coral)">مخفي</span>':""}${p.ended?' · منتهٍ':""}</small></div><div class="acts"><button class="mini ok" data-sum="${p.id}">ملخص</button><button class="mini" data-edit="${p.id}">تعديل</button><button class="mini" data-hide="${p.id}">${p.hidden?"إظهار":"إخفاء"}</button><button class="mini del" data-delp="${p.id}">حذف</button></div></div>`).join("")}</div>`}).join(""):`<div class="empty">لا توجد برامج. أضف أول برنامج.</div>`})()}`;
 const recips=()=>{const m=new Map();allB().forEach(b=>{if(b.consent&&b.phone&&!m.has(intl(b.phone)))m.set(intl(b.phone),b.name)});return [...m]};
 let annP=null;
 const drawWa=()=>{
@@ -477,8 +477,8 @@ const progForm=id=>{
  $("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="in" style="grid-column:1/-1"><h3>${id?"تعديل البرنامج":"برنامج جديد"}</h3><form class="fm g2" id="pf">
  <label class="full" for="fn">اسم البرنامج<input id="fn" required></label>
  <label for="fa">الفئة<select id="fa">${Object.keys(A).map(k=>`<option value="${k}">${A[k][0]}</option>`).join("")}</select></label>
- <label for="ft">البرنامج<select id="ft">${Object.keys(T).map(k=>`<option value="${k}">${T[k][0]}</option>`).join("")}<option value="__new">+ برنامج جديد</option></select></label>
- <div class="full ntbox" id="ntBox" hidden><label for="ntN">اسم البرنامج الجديد (يظهر في الصفحة الرئيسية مع البرامج)<input id="ntN" placeholder="مثال: رحلة"></label><label for="ntL">شعار البرنامج (صورة، يفضّل بدون خلفية)<input id="ntL" type="file" accept="image/*"></label></div>
+ <label for="ft">المسار<select id="ft">${Object.keys(T).filter(k=>k!=="other"||r.t==="other").map(k=>`<option value="${k}">${T[k][0]}</option>`).join("")}<option value="__new">+ مسار جديد</option></select></label>
+ <div class="full ntbox" id="ntBox" hidden><label for="ntN">اسم المسار الجديد (يظهر في الصفحة الرئيسية مع المسارات)<input id="ntN" placeholder="مثال: رحلات"></label><label for="ntL">شعار المسار (صورة، يفضّل بدون خلفية)<input id="ntL" type="file" accept="image/*"></label></div>
  <label for="fage">العمر (حسب الفئة)<input id="fage" readonly></label>
  <label for="fds">تاريخ البداية<input id="fds" type="date"></label>
  <label for="fdays">المدة (عدد الأيام)<input id="fdays" type="number" min="1" max="90" value="1" inputmode="numeric"></label>
@@ -516,16 +516,16 @@ const progForm=id=>{
  const prev=()=>{const w=when($("#fds").value,$("#fdays").value,timeTxt());$("#dprev").innerHTML=w?`الموعد: <b>${esc(w.d)}</b><br>المدة: <b>${esc(w.len)}</b> · ينتهي ${esc(w.endTxt)}`:"اختر تاريخ البداية وعدد الأيام"};
  ["fds","fdays","ft1","ft2"].forEach(k=>$("#"+k).addEventListener("input",()=>{if(k[1]==="t")$("#ft1").dataset.touched=1;prev()}));prev();
  $("#modal").classList.add("on");$("#ov").classList.add("on");$("#mx").onclick=closeAll;
- if(!T[r.t])$("#ft").value=id?"other":Object.keys(T)[0];
+ if(!T[r.t]||(r.t==="other"&&!id))$("#ft").value=Object.keys(T)[0];
  $("#ft").onchange=()=>{$("#ntBox").hidden=$("#ft").value!=="__new"};
  const ageOf=k=>String(A[k]?A[k][1]:"").replace(/\s*(سنة|سنوات)$/,"");$("#fa").onchange=()=>{$("#fage").value=ageOf($("#fa").value)};$("#fa").onchange();
  $("#pf").onsubmit=async e=>{e.preventDefault();
   const o={};for(const k in f)o[f[k]]=$("#"+k).value.trim();
   if(!o.n){$("#pmsg").textContent="اكتب اسم البرنامج";return}
-  if(o.t==="__new"){const nn=$("#ntN").value.trim();if(!nn){$("#pmsg").textContent="اكتب اسم البرنامج الجديد";return}
+  if(o.t==="__new"){const nn=$("#ntN").value.trim();if(!nn){$("#pmsg").textContent="اكتب اسم المسار الجديد";return}
    const lf=$("#ntL").files[0];let logo="";if(lf){try{logo=await shrinkLogo(lf)}catch(err){$("#pmsg").textContent="تعذّرت قراءة صورة الشعار";return}}
    const k="nt"+Date.now().toString(36),list=[...XT,{k,n:nn.slice(0,40),logo}];
-   if(live){try{await db.doc("settings/types").set({list})}catch(err){$("#pmsg").textContent="تعذّر حفظ البرنامج الجديد، تأكد من صلاحياتك.";return}}
+   if(live){try{await db.doc("settings/types").set({list})}catch(err){$("#pmsg").textContent="تعذّر حفظ المسار الجديد، تأكد من صلاحياتك.";return}}
    applyTypes(list);o.t=k}
   ["p","seat","ebP","ebN"].forEach(k=>o[k]=num(o[k]));o.ebP=Math.min(100,Math.max(0,o.ebP));o.ebN=Math.max(0,Math.round(o.ebN));if(!o.ebP||!o.ebN){o.ebP=0;o.ebN=0}if(o.seat<1)o.seat=1;o.o=0;
   o.left=id?Math.max(0,Math.min(o.seat,num(r.left)+o.seat-num(r.seat))):o.seat;
