@@ -39,7 +39,7 @@ const todayN=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+
 const clean=p=>({id:esc(p.id),n:esc(p.n),a:A[p.a]?p.a:(LEG[p.a]||"prim"),t:T[p.t]?p.t:"other",age:esc(p.age),d:esc(p.d),ds:num(p.ds),len:esc(p.len),loc:esc(p.loc),p:num(p.p),o:num(p.o),seat:Math.max(1,num(p.seat)),left:Math.max(0,num(p.left)),ebP:Math.min(100,Math.max(0,num(p.ebP))),ebN:Math.max(0,Math.round(num(p.ebN))),tg:esc(p.tg),unit:esc(p.unit),img:/^(posters\/[\w.-]+|https:\/\/[^\s"'<>]+|data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+)$/.test(String(p.img||""))?String(p.img):"",ended:!!p.ended||((num(p.de)||num(p.ds))>0&&(num(p.de)||num(p.ds))<todayN()),de:num(p.de),base:!!p.base,x:esc(p.x),inc:(Array.isArray(p.inc)?p.inc:[]).map(esc),hidden:!!p.hidden});
 const byId=id=>P.find(x=>x.id===String(id));
 const rawById=id=>RAW.find(x=>String(x.id)===String(id));
-const setPrograms=list=>{RAW=list;P=list.map(clean);drawTypes();setStats();checkRate();for(const k in cart)if(!byId(k))delete cart[k];render();drawCart();if(isAdmin)drawAdmin()};
+const setPrograms=list=>{RAW=list;P=list.map(clean);drawTypes();setStats();checkRate();for(const k in cart)if(!byId(k))delete cart[k];render();softCart();if(isAdmin)drawAdmin()};
 
 /* ===== illustrations ===== */
 const icon={
@@ -107,7 +107,7 @@ $("#q").addEventListener("input",()=>{render();if($("#q").value)document.getElem
 $("#sort").onchange=render;
 
 /* ===== booking cart ===== */
-const save=()=>{for(const k in cart)if(cart[k]<=0||!byId(k))delete cart[k];S("nf_cart",cart);S("nf_fav",fav);drawCart()};
+const save=()=>{for(const k in cart)if(cart[k]<=0||!byId(k))delete cart[k];S("nf_cart",cart);S("nf_fav",fav);softCart()};
 const add=(id,n=1)=>{const p=byId(id);if(!p||p.ended||p.left<=0)return;cart[id]=Math.min(p.left,(cart[id]||0)+n);save();toast("أُضيف البرنامج إلى سلة الحجوزات ✓")};
 const cleanCode=c=>({code:String(c&&c.code||"").trim().toUpperCase().slice(0,30),type:c&&c.type==="amt"?"amt":"pct",val:Math.max(0,num(c&&c.val)),on:!(c&&c.on===false),pid:c&&c.pid?String(c.pid).slice(0,40):""});
 const findCode=v=>{const k=String(v||"").trim().toUpperCase();return k?CODES.find(c=>c.on&&c.code===k):null};
@@ -118,7 +118,8 @@ const totals=()=>{const ids=Object.keys(cart);let sub=0,sib=0,count=0,ebd=0;for(
 const stuOf=b=>Array.isArray(b.students)&&b.students.length?b.students:String(b.kids||"").split(/\n|،/).map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.split(/\s[–-]\s/);return{name:m[0],age:(m[1]||"").replace(/\s*\(.*$/,"")}});
 const pill=s=>{const x=ST[s]||ST.new;return `<span class="pill" style="--c:${x[1]}">${x[0]}</span>`};
 const mineHtml=()=>mine.length?`<h4 class="sub">حجوزاتي السابقة</h4>`+mine.slice().reverse().map(b=>`<div class="mine"><div><b dir="ltr">${esc(b.ref)}</b> · ${esc((b.lines||[]).map(l=>l.n).join("، "))}<small>${day(b.at)} · ${sar(b.total)}</small></div>${pill(b.status)}</div>`).join(""):"";
-const drawCart=()=>{
+let DMODE="cart";const softCart=()=>{if(!$("#drawer").classList.contains("on")||DMODE==="cart")drawCart()};
+const drawCart=()=>{DMODE="cart";
  const{ids,sub,sib,cdisc,code,tried,both,disc,vat,count}=totals();
  $("#cartN").textContent=count;$("#cartN2").textContent=count;$("#favN").textContent=fav.length;$("#dt").textContent="سلة الحجوزات";
  if(!ids.length){$("#items").innerHTML=`<div class="empty">لم تضف أي برنامج بعد<br><br><button class="btn bl" id="goShop">تصفّح البرامج</button></div>`+mineHtml();$("#foot").innerHTML="";return}
@@ -130,7 +131,7 @@ const drawCart=()=>{
 };
 const openCart=()=>{drawCart();$("#drawer").classList.add("on");$("#ov").classList.add("on")};
 const closeAll=()=>["#drawer","#ov","#modal"].forEach(s=>$(s).classList.remove("on"));
-const openMine=()=>{$("#dt").textContent="حجوزاتي السابقة";$("#items").innerHTML=mineHtml().replace(/^<h4 class="sub">[^<]*<\/h4>/,"")||`<div class="empty">ما فيه حجوزات سابقة على هذا الجهاز<br><br><button class="btn bl" id="goShop">تصفّح البرامج</button></div>`;$("#foot").innerHTML="";$("#drawer").classList.add("on");$("#ov").classList.add("on")};
+const openMine=()=>{DMODE="mine";$("#dt").textContent="حجوزاتي السابقة";$("#items").innerHTML=mineHtml().replace(/^<h4 class="sub">[^<]*<\/h4>/,"")||`<div class="empty">ما فيه حجوزات سابقة على هذا الجهاز<br><br><button class="btn bl" id="goShop">تصفّح البرامج</button></div>`;$("#foot").innerHTML="";$("#drawer").classList.add("on");$("#ov").classList.add("on")};
 document.addEventListener("click",e=>{const m=e.target.closest("[data-mine]");if(m){e.preventDefault();openMine()}});
 $("#cartBtn").onclick=openCart;$("#closeCart").onclick=closeAll;$("#ov").onclick=closeAll;
 $("#favBtn").onclick=()=>{setF("fav","all");document.getElementById("programs").scrollIntoView()};
@@ -158,7 +159,7 @@ const fillPrev=()=>{const sel=[...document.querySelectorAll("[data-prev]")].filt
  setTimeout(()=>{const pid=(STU[0]&&STU[0].pid)||cartPids()[0];sel.forEach((x,i)=>{const s=STU[i]||(STU[i]={pid,name:"",age:""});const ag=ages(s.pid);s.name=x.name;s.age=ag.includes(x.age)?x.age:""});
   const last=sel[0];if(last.phone&&!String(BK_INFO.ph||"").trim())BK_INFO.ph=String(last.phone).replace(/^966/,"0");if(last.dist&&!String(BK_INFO.dist||"").trim())BK_INFO.dist=last.dist;if(last.school&&!String(BK_INFO.sch||"").trim())BK_INFO.sch=last.school;
   syncCart();drawForm();const m=$("#fmsg");if(m){m.className="msg ok";m.textContent="تمت تعبئة البيانات السابقة، راجعها قبل تأكيد المعلومات"+(STU.some(s=>!s.age)?" (اختر المرحلة العمرية من جديد)":"")}},2500)};
-const drawForm=()=>{
+const drawForm=()=>{DMODE="form";
  initStu();if(!STU.length){drawCart();return}syncCart();
  const multi=cartPids().length>1||STU.some(s=>s.pid!==STU[0].pid);
  $("#dt").textContent="بيانات الحجز";
@@ -189,7 +190,7 @@ const validInfo=()=>{readForm();
  for(const k of cartPids()){const p=byId(k);if(cart[k]>p.left)return"المقاعد المتبقية في "+p.n+" "+p.left+" فقط"}
  return""};
 const bankRow=(l,v)=>v?`<div class="bk"><div><span>${l}</span><b dir="ltr">${esc(v)}</b></div><button type="button" class="mini cpy" data-cp="${esc(v)}">نسخ</button></div>`:"";
-const drawPay=()=>{
+const drawPay=()=>{DMODE="pay";
  const{sub,disc}=totals(),B=(SET.bank&&(SET.bank.iban||SET.bank.acc))?SET.bank:DEF_SET.bank,has=B.iban||B.acc,qr=B.qr===undefined?DEF_SET.bank.qr:B.qr;
  $("#dt").textContent="تحويل الرسوم";
  $("#items").innerHTML=`<div class="pay-card"><div class="pay-top"><div><p>لتأكيد الحجز يرجى تحويل الرسوم</p><b class="amt">${sar(sub-disc)}</b>${has?`<small>${esc([B.name,B.holder].filter(Boolean).join(" · "))}</small>`:""}</div>${has&&qr?`<img class="qr" src="${esc(qr)}" alt="باركود الحساب البنكي">`:""}</div>
@@ -217,7 +218,7 @@ const confirmBooking=async btn=>{
  sendHook(item);
  if(live&&window.firebase&&firebase.firestore)for(const l of item.lines||[]){firebase.firestore().doc("programs/"+l.pid).update({left:firebase.firestore.FieldValue.increment(-num(l.count))}).catch(()=>{});const r=rawById(l.pid);if(r)r.left=Math.max(0,num(r.left)-num(l.count))}
  try{setPrograms(RAW)}catch(e){}
- $("#dt").textContent="تم تأكيد الحجز";
+ DMODE="done";$("#dt").textContent="تم تأكيد الحجز";
  const ok=document.createElement("div");ok.className="empty";
  ok.innerHTML=`<h3 style="color:var(--mint);font-size:26px">تم تأكيد الحجز ✓</h3><p>رقم الطلب</p><b class="amt" dir="ltr">${ref}</b><p>${window.NAFES_FB&&window.NAFES_FB.hook?"أرسلنا لك رسالة الحجز على واتساب على رقم ولي الأمر.":"ستصلك رسالة الحجز على واتساب."}</p><a class="btn wa-b" target="_blank" rel="noopener" href="${esc(waLink(SET.wa,"السلام عليكم، سجّلت حجز رقم "+ref+" وحوّلت الرسوم."))}">تواصل معنا على واتساب</a>`;
  $("#items").replaceChildren(ok);$("#foot").innerHTML="";cart={};coupon=null;STU=[];BK_INFO={};S("nf_cart",cart);$("#cartN").textContent=0;$("#cartN2").textContent=0;
@@ -796,10 +797,10 @@ setPrograms([]);$("#loadNote").textContent="جارٍ تحميل البرامج�
  const slow=setTimeout(()=>{$("#loadNote").textContent="تعذّر الوصول للبيانات الآن، المعروض قد لا يكون محدّثًا."},10000);
  db.collection("programs").onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(slow);$("#loadNote").textContent=""}setPrograms(s.docs.map(x=>({...x.data(),id:x.id})))},()=>{clearTimeout(slow)});
  db.doc("settings/types").onSnapshot(s=>{applyTypes(s.exists&&Array.isArray(s.data().list)?s.data().list:[]);setPrograms(RAW)},()=>{});
- db.doc("settings/codes").onSnapshot(s=>{CODES=s.exists&&Array.isArray(s.data().list)?s.data().list.map(cleanCode).filter(c=>c.code):[];if(!$("#drawer").classList.contains("on")||$("#cpn"))drawCart();if(isAdmin&&tab==="codes")drawAdmin()},()=>{});
+ db.doc("settings/codes").onSnapshot(s=>{CODES=s.exists&&Array.isArray(s.data().list)?s.data().list.map(cleanCode).filter(c=>c.code):[];softCart();if(isAdmin&&tab==="codes")drawAdmin()},()=>{});
  db.collection("ratings").onSnapshot(s=>{RT={};RRAW={};s.docs.forEach(x=>{const r=x.data().r||{};RRAW[x.id]=r;for(const k in r){const v=Math.round(num(r[k]&&r[k].s));if(v<1||v>5)continue;RT[k]=RT[k]||{s:0,n:0};RT[k].s+=v;RT[k].n++}if(x.id===uid){MYR=r;myrLoaded=true}});if(uid)myrLoaded=true;setStats();render();checkRate();if(isAdmin&&tab==="programs")drawAdmin()},()=>{});
  db.doc("settings/main").onSnapshot(s=>{if(s.exists){SET={...DEF_SET,...s.data()};setWa();if(isAdmin&&tab!=="wa")drawAdmin()}},()=>{});
- if(uid)db.doc("bookings/"+uid).onSnapshot(s=>{mine=s.exists&&Array.isArray(s.data().items)?s.data().items:[];mineLoaded=true;checkRate();if(!$("#drawer").classList.contains("on")||!Object.keys(cart).length)drawCart()},()=>{});
+ if(uid)db.doc("bookings/"+uid).onSnapshot(s=>{mine=s.exists&&Array.isArray(s.data().items)?s.data().items:[];mineLoaded=true;checkRate();softCart()},()=>{});
  if(isAdmin){db.collection("finance").onSnapshot(s=>{FIN=s.docs.map(x=>({...x.data(),id:x.id}));if(tab==="fin"&&!$("#modal").classList.contains("on"))drawAdmin()},()=>{});try{ASSETS=await c.use("assets")}catch(e){}try{DL=await c.use("downloads")}catch(e){}}
  if(isAdmin)db.collection("bookings").onSnapshot(s=>{BK={};s.docs.forEach(x=>{BK[x.id]=x.data().items||[]});drawAdmin()},()=>{});
  drawAdmin();
