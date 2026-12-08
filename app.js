@@ -91,9 +91,11 @@ const card=p=>{const end=p.ended,eb=ebLeft(p),pct=eb?p.ebP:0,low=!end&&p.left<=8
  ${end?`<div class="seat">برنامج سابق أقمناه</div>`:`<div class="seat ${low?"low":""}">${full?"اكتملت المقاعد":low?"باقي "+p.left+" مقاعد فقط":"متبقي "+p.left+" من "+p.seat+" مقعد"}<div class="meter" title="المحجوز ${p.seat-p.left} من ${p.seat}"><i style="width:${Math.max(0,Math.min(100,(p.seat-p.left)/p.seat*100))}%"></i></div></div>`}
  ${end||!p.p?"":`<div class="pr"><b>${sar(eb?ebPrice(p):p.p)}</b>${eb?`<s>${sar(p.p)}</s>`:""}${p.unit?`<small>${p.unit}</small>`:""}</div>${eb?`<div class="ebn">خصم ${p.ebP}% لأول ${p.ebN} طالب · باقي ${eb}</div>`:""}`}
  <button class="btn bl add" data-add="${p.id}" ${full?"disabled":""}>${end?"انتهى البرنامج":full?"مكتمل":"احجز الآن"}</button></div></article>`};
+const nAr=t=>String(t||"").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/[«»"'()،,.\-–]/g," ").replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).toLowerCase().replace(/\s+/g," ").trim();
+const qMatch=(p,q)=>{const hay=nAr([p.n,T[p.t]&&T[p.t][0],A[p.a]&&A[p.a][0],p.age,p.loc,p.d,p.len,p.desc,p.tg].join(" ")),hayNs=hay.replace(/ /g,"");return nAr(q).split(" ").filter(Boolean).every(w=>hay.includes(w)||hayNs.includes(w))};
 const render=()=>{
  const q=$("#q").value.trim();
- const list=P.filter(p=>!p.hidden&&(aud==="all"||p.a===aud||(aud==="prim"&&(p.a==="lowp"||p.a==="upp"))||(aud==="fav"&&fav.includes(p.id)))&&(typ==="all"||p.t===typ)&&(!q||(p.n+T[p.t][0]+A[p.a][0]+p.loc).includes(esc(q))));
+ const list=P.filter(p=>!p.hidden&&(aud==="all"||p.a===aud||(aud==="prim"&&(p.a==="lowp"||p.a==="upp"))||(aud==="fav"&&fav.includes(p.id)))&&(typ==="all"||p.t===typ)&&(!q||qMatch(p,q)));
  const so=$("#sort").value;
  list.sort((a,b)=>(a.ended-b.ended)||(so==="low"?a.p-b.p:so==="high"?b.p-a.p:so==="seats"?a.left-b.left:a.ds-b.ds));
  $("#gt").textContent=(aud==="all"?"كل البرامج":aud==="fav"?"المفضلة":"برامج "+A[aud][0])+(typ!=="all"?" · "+T[typ][0]:"");
