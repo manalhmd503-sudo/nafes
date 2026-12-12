@@ -249,8 +249,8 @@ function import_(d) {
 const PROJECT = 'nafes-980b6';
 const FSB = 'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents';
 const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents/';
-const SITE = 'https://nafes-sa.web.app';
-const QR_IMG = 'url:' + SITE + '/qr-bank.jpg';
+const SITE = 'https://nafesfun.com';
+const QR_IMG = 'url:https://nafes-sa.web.app/qr-bank.jpg';   // برنامج الواتساب يقبل الصور من هذا الرابط فقط
 const AUTO = 'رسائل تلقائية', AUHEAD = ['المفتاح', 'الوقت', 'الجوال', 'النص', 'الصورة', 'الحالة', 'النوع', 'رقم الحجز'];
 const HR = 36e5, TZ = 'Asia/Riyadh';
 const DEF_BANK = { name: 'مصرف الراجحي', holder: 'مؤسسة نافس الترفيه', acc: '296000010006085265989', iban: 'SA6780000296608015265989' };
