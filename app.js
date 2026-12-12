@@ -305,6 +305,7 @@ const openP=id=>{
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeAll();const t=e.target.closest("button");if(!t)return;
  if(t.dataset.csv){progCsv(t.dataset.csv);return}
  if(t.id==="pmSend"){sendProgMsg(t);return}
+ if(t.id==="pmNo"){const b=$("#pmSend"),n=$("#pmN");if(b){delete b.dataset.arm;b.textContent="إرسال"}if(n){n.className="note";n.textContent="ما انرسلت الرسالة."}t.remove();return}
  if(t.dataset.att){togAtt(t);return}
  if(t.id==="crAdd"){const a=Math.round(num($("#crA").value)*100)/100;if(!(a>0)){toast("اكتب مبلغ الرصيد");return}if(!live)return;t.disabled=true;
   db.doc("credit/"+t.dataset.cru).set({g:firebase.firestore.FieldValue.arrayUnion({n:t.dataset.crk,name:t.dataset.crname,amt:a,at:Date.now(),note:($("#crN").value||"").trim().slice(0,120)})},{merge:true}).then(()=>{toast("تمت إضافة الرصيد ✓");setTimeout(()=>stuCard(t.dataset.stu),400)}).catch(()=>{t.disabled=false;toast("تعذّر الحفظ")});return}
@@ -318,7 +319,8 @@ $("#bnHome").onclick=()=>{bnOn("bnHome");closeAll();window.scrollTo({top:0,behav
 $("#bnProg").onclick=()=>{bnOn("bnProg");closeAll();setF("all","all");document.getElementById("programs").scrollIntoView({behavior:"smooth"})};
 $("#bnFav").onclick=()=>{bnOn("bnFav");closeAll();setF("fav","all");document.getElementById("programs").scrollIntoView({behavior:"smooth"})};
 $("#bnCart").onclick=()=>{bnOn("bnCart");openCart()};
-const benTotal=()=>Math.round(num(SET.ben))+P.filter(p=>p.ended&&!p.base).reduce((s,p)=>s+Math.max(0,p.seat-p.left),0);
+const benAuto=()=>P.filter(p=>!p.base).reduce((s,p)=>s+Math.max(0,num(p.seat)-num(p.left)),0);
+const benTotal=()=>Math.round(num(SET.ben))+benAuto();
 const rateAll=()=>{let s=0,n=0;for(const k in RT){s+=RT[k].s;n+=RT[k].n}const bn=Math.max(0,Math.round(num(SET.ben)));return n+bn?(num(SET.rate)*bn+s)/(bn+n):num(SET.rate)};
 const setStats=()=>{if(!$("#stBen"))return;const b=benTotal(),r=Math.min(5,rateAll());$("#stBen").textContent="+"+b.toLocaleString("en-US");$("#stRate").textContent=r.toFixed(1);$("#stStars").style.setProperty("--p",(r/5*100)+"%")};
 const setWa=()=>{setStats();if($("#waLink"))$("#waLink").href=waLink(SET.wa,"السلام عليكم، أبغى أستفسر عن برامج نافس للترفيه");$("#waFab").href=waLink(SET.wa,"السلام عليكم، أبغى أستفسر عن برامج نافس للترفيه");$("#waNum").textContent="+"+intl(SET.wa)};
@@ -400,7 +402,7 @@ const visitsHtml=()=>{const days=[...Array(14)].map((_,i)=>rKey(Date.now()-(13-i
 /* ===== ADMIN ===== */
 const allB=()=>Object.entries(BK).flatMap(([doc,items])=>(Array.isArray(items)?items:[]).map((it,i)=>({...it,doc,i}))).sort((a,b)=>num(b.at)-num(a.at));
 const adminLines=()=>`<div class="note" style="text-align:start">${live?"البيانات محفوظة ومتزامنة لحظيًا.":"وضع العرض: لا توجد قاعدة بيانات متصلة، والتعديلات لا تُحفظ."}${window.fbAuth&&window.fbAuth.email()?` · ${esc(window.fbAuth.email())} <button class="mini" id="fbOut" type="button">تسجيل الخروج</button>`:""}</div>`;
-const kpis=list=>{const ben=Math.round(num(SET.ben))+P.filter(p=>!p.base).reduce((t,p)=>t+Math.max(0,num(p.seat)-num(p.left)),0);
+const kpis=list=>{const ben=benTotal();
  let net=0;try{const sv=ff;ff={from:"",to:"",pid:"all"};net=finCalc().net;ff=sv}catch(e){}
  return [["عدد المستفيدين",ben.toLocaleString("en-US")],["عدد البرامج",P.length],["بانتظار التأكيد",list.filter(b=>(b.status||"new")==="new").length],["صافي الإيرادات",sar(net)]]};
 const drawOverview=()=>{
@@ -483,7 +485,8 @@ const phonesOf=rows=>[...new Set(rows.map(x=>intl(x.phone||"")).filter(x=>/^\d{1
 const sendProgMsg=async btn=>{const id=btn.dataset.pid,r=rawById(id),text=($("#pmT").value||"").trim(),ph=phonesOf(progRows(id)),hook=window.NAFES_FB&&NAFES_FB.hook,note=$("#pmN");
  if(!text){note.textContent="اكتب الرسالة أولًا";return}
  const u=window.firebase&&firebase.auth&&firebase.auth().currentUser;if(!hook||!u){note.textContent="سجّل دخول الإدارة أولًا";return}
- if(!confirm("ترسل الرسالة لـ "+ph.length+" ولي أمر في «"+(r?r.n:"")+"»؟"))return;
+ if(!btn.dataset.arm){btn.dataset.arm="1";note.className="msg no";note.innerHTML=`<b>متأكد تبي ترسل هذي الرسالة${$("#pmI")&&$("#pmI").files[0]?" مع الصورة":""} لـ ${ph.length} ولي أمر في «${esc(r?r.n:"")}»؟</b>`;btn.textContent="تأكيد الإرسال";btn.insertAdjacentHTML("afterend",`<button class="btn bl" id="pmNo" type="button">إلغاء</button>`);return}
+ delete btn.dataset.arm;const cn=$("#pmNo");if(cn)cn.remove();
  btn.disabled=true;btn.textContent="جارٍ الإرسال…";
  try{let image="";const f=$("#pmI")&&$("#pmI").files[0];
   if(f){note.textContent="جارٍ رفع الصورة…";const img=await shrinkMsgImg(f);const iid=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>"abcdefghijkmnpqrstuvwxyz23456789"[b%32]).join("");await db.doc("msgimg/"+iid).set({img,at:Date.now()});image="fs:"+iid}
@@ -520,7 +523,7 @@ const drawWa=()=>{
   <label for="sBkH">اسم المستفيد<input id="sBkH"></label>
   <label for="sBkA">رقم الحساب<input id="sBkA" dir="ltr"></label>
   <label for="sBkI">الآيبان (IBAN)<input id="sBkI" dir="ltr" placeholder="SA…"></label>
-  <label for="sBen">عدد المستفيدين (يظهر في الموقع)<input id="sBen" type="number" min="0" inputmode="numeric"></label>
+  <label for="sBen">عدد المستفيدين (نفس الرقم في الصفحة الرئيسية، ويزيد تلقائيًا مع كل تسجيل)<input id="sBen" type="number" min="0" inputmode="numeric"></label>
   <label for="sRate">التقييم الأساسي من 5<input id="sRate" type="number" min="0" max="5" step="0.1" inputmode="decimal"></label>
   <p class="note" style="text-align:start;margin:0">العدد الظاهر في الموقع = عدد المستفيدين الأساسي + المشاركين المؤكدين في كل برنامج جديد ينتهي. والتقييم الظاهر = التقييم الأساسي محسوبًا على عدد المستفيدين الأساسي، مدموجًا مع تقييمات أولياء الأمور الجديدة.</p>
     <button class="btn bl" id="saveSet" type="button">حفظ الإعدادات</button></form></div></div>
@@ -544,10 +547,10 @@ const drawAdmin=()=>{
  box.innerHTML=`<div class="empty"><h3>هذه الصفحة للإدارة فقط</h3><p>سجّل الدخول بحساب له صلاحية التعديل على الموقع.</p><a class="btn bl" href="#top">العودة للموقع</a></div>`;return}
  const keep=document.activeElement&&document.activeElement.id;
  box.innerHTML=adminLines()+(tab==="overview"?drawOverview():tab==="bookings"?drawBookings():tab==="programs"?drawPrograms():tab==="students"?drawStudents():tab==="codes"?drawCodes():tab==="fin"?drawFin():drawWa());
- if(tab==="wa"){const B=(SET.bank&&(SET.bank.iban||SET.bank.acc))?SET.bank:DEF_SET.bank;$("#sBkN").value=B.name||"";$("#sBkH").value=B.holder||"";$("#sBkA").value=B.acc||"";$("#sBkI").value=B.iban||"";$("#sWa").value=SET.wa;$("#sAcc").value=SET.accept;$("#sAnn").value=SET.announce;$("#sBen").value=num(SET.ben);$("#sRate").value=num(SET.rate);MSGK.forEach(([k])=>{const el=$("#m_"+k);if(el)el.value=String((SET.msg||{})[k]||"").trim()||DEF_MSG[k]})}
+ if(tab==="wa"){const B=(SET.bank&&(SET.bank.iban||SET.bank.acc))?SET.bank:DEF_SET.bank;$("#sBkN").value=B.name||"";$("#sBkH").value=B.holder||"";$("#sBkA").value=B.acc||"";$("#sBkI").value=B.iban||"";$("#sWa").value=SET.wa;$("#sAcc").value=SET.accept;$("#sAnn").value=SET.announce;$("#sBen").value=benTotal();$("#sRate").value=num(SET.rate);MSGK.forEach(([k])=>{const el=$("#m_"+k);if(el)el.value=String((SET.msg||{})[k]||"").trim()||DEF_MSG[k]})}
  if(keep==="bq"){const i=$("#bq");i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 };
-const writeSet=async()=>{const s={bank:{name:$("#sBkN").value.trim().slice(0,60),holder:$("#sBkH").value.trim().slice(0,80),acc:$("#sBkA").value.replace(/\s/g,"").slice(0,40),iban:$("#sBkI").value.replace(/\s/g,"").toUpperCase().slice(0,40)},ben:Math.max(0,Math.round(num($("#sBen").value))),rate:Math.min(5,Math.max(0,num($("#sRate").value))),wa:intl($("#sWa").value)||DEF_SET.wa,accept:$("#sAcc").value.slice(0,1000),announce:$("#sAnn").value.slice(0,1000),msg:Object.fromEntries(MSGK.map(([k])=>{const v=($("#m_"+k)&&$("#m_"+k).value||"").trim().slice(0,1500);return[k,v===DEF_MSG[k]?"":v]}))};SET=s;setWa();if(live){try{await db.doc("settings/main").set(s);toast("تم حفظ الإعدادات ✓")}catch(e){toast("تعذّر الحفظ")}}else toast("وضع العرض: لم تُحفظ")};
+const writeSet=async()=>{const s={bank:{name:$("#sBkN").value.trim().slice(0,60),holder:$("#sBkH").value.trim().slice(0,80),acc:$("#sBkA").value.replace(/\s/g,"").slice(0,40),iban:$("#sBkI").value.replace(/\s/g,"").toUpperCase().slice(0,40)},ben:Math.max(0,Math.round(num($("#sBen").value))-benAuto()),rate:Math.min(5,Math.max(0,num($("#sRate").value))),wa:intl($("#sWa").value)||DEF_SET.wa,accept:$("#sAcc").value.slice(0,1000),announce:$("#sAnn").value.slice(0,1000),msg:Object.fromEntries(MSGK.map(([k])=>{const v=($("#m_"+k)&&$("#m_"+k).value||"").trim().slice(0,1500);return[k,v===DEF_MSG[k]?"":v]}))};SET=s;setWa();if(live){try{await db.doc("settings/main").set(s);toast("تم حفظ الإعدادات ✓")}catch(e){toast("تعذّر الحفظ")}}else toast("وضع العرض: لم تُحفظ")};
 const setStatus=async(doc,i,st)=>{
  const items=(BK[doc]||[]).map(x=>({...x})),it=items[i];if(!it)return;
  const was=it.status||"new";if(was===st)return;it.status=st;
