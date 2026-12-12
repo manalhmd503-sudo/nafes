@@ -32,6 +32,12 @@ const num=v=>Number.isFinite(+v)?+v:0;
 const sar=v=>(Math.round(num(v)*100)/100).toLocaleString("en-US")+" ر.س";
 const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const S=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+/* الانتقال من الرابط القديم nafes-sa.web.app إلى nafesfun.com: نرجّع السلة والمفضلة، ونحفظ بصمة الطالب عشان نربط ولي الأمر بحجوزاته */
+const OLD_HOST=/^nafes-sa\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
+try{const m=/^#mv=([A-Za-z0-9_-]{4,12000})$/.exec(location.hash);if(m&&!OLD_HOST){const d=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")))));
+ Object.keys(d.ls||{}).forEach(k=>{if(/^nf_[a-z_]{1,20}$/.test(k)&&localStorage.getItem(k)==null&&typeof d.ls[k]==="string")localStorage.setItem(k,d.ls[k])});
+ if(Array.isArray(d.h))sessionStorage.setItem("nf_mvh",JSON.stringify(d.h.filter(x=>/^[0-9a-f]{64}$/.test(x)).slice(0,5)));
+ history.replaceState(null,"",location.pathname+(/^#(pay|rate)-.{1,60}$|^#admin$|^#mybk$/.test(d.go||"")?d.go:""))}}catch(e){}
 const intl=ph=>{let d=String(ph||"").replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/\D/g,"");if(d.startsWith("00"))d=d.slice(2);if(d.startsWith("966"))d=d.slice(3).replace(/^0+/,"");else if(d.startsWith("05")&&d.length===10)d=d.slice(1);if(/^5\d{8}$/.test(d))d="966"+d;return d};
 const waLink=(ph,txt)=>"https://wa.me/"+intl(ph)+(txt?"?text="+encodeURIComponent(txt):"");
 const fill=(t,o)=>String(t||"").replace(/\{([^}]+)\}/g,(m,k)=>o[k]??m);
@@ -179,6 +185,10 @@ const fillPrev=()=>{const sel=[...document.querySelectorAll("[data-prev]")].filt
   const last=sel[0];if(last.phone&&!String(BK_INFO.ph||"").trim())BK_INFO.ph=String(last.phone).replace(/^966/,"0");if(last.dist&&!String(BK_INFO.dist||"").trim())BK_INFO.dist=last.dist;if(last.school&&!String(BK_INFO.sch||"").trim())BK_INFO.sch=last.school;
   syncCart();drawForm();const m=$("#fmsg");if(m){m.className="msg ok";m.textContent="تمت تعبئة البيانات السابقة، راجعها قبل تأكيد المعلومات"+(STU.some(s=>!s.age)?" (اختر المرحلة العمرية من جديد)":"")}},2500)};
 const stuHash=async(name,phone)=>{const t=nAr(name).replace(/ /g,"")+"|"+intl(phone)+"|nafes-v1";const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")};
+if(OLD_HOST){(async()=>{let h=[];try{const seen=new Set();for(const b of L("nf_mine",[])){for(const st of (b&&b.students)||[]){if(h.length>=5)break;const n=String(st&&st.name||"").trim();if(!n||!b.phone)continue;const k=nk(n)+intl(b.phone);if(seen.has(k))continue;seen.add(k);h.push(await stuHash(n,b.phone))}}}catch(e){}
+ const ls={};let size=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/^nf_/.test(k)||k==="nf_mine"||k==="nf_vd")continue;const v=localStorage.getItem(k);if(v&&size+v.length<6000){ls[k]=v;size+=v.length}}}catch(e){}
+ const enc=btoa(unescape(encodeURIComponent(JSON.stringify({h,ls,go:location.hash})))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+ location.replace("https://nafesfun.com/"+(location.search||"")+"#mv="+enc)})()}
 const linkOld=async()=>{if(!live||!window.NAFES_FB||!NAFES_FB.linkByHash||isAdmin)return;try{const ph=BK_INFO.ph;for(const s of STU){if(!String(s.name||"").trim())continue;const h=await stuHash(s.name,ph);const o=await NAFES_FB.linkByHash(h);if(o){switchUid(o);return}}}catch(e){}};
 let hashSaved=new Set();const backfillHashes=()=>{if(!live||!uid||!window.NAFES_FB||!NAFES_FB.saveHash)return;mine.forEach(b=>{if(b.status==="rejected")return;stuOf(b).forEach(x=>{const k=x.name+"|"+b.phone;if(!x.name||x.name==="—"||hashSaved.has(k))return;hashSaved.add(k);stuHash(x.name,b.phone).then(h=>NAFES_FB.saveHash(h,uid))})})};
 const drawForm=()=>{DMODE="form";
@@ -896,6 +906,7 @@ setPrograms([]);$("#loadNote").textContent="جارٍ تحميل البرامج�
  db.collection("ratings").onSnapshot(s=>{RT={};RRAW={};s.docs.forEach(x=>{const r=x.data().r||{};RRAW[x.id]=r;for(const k in r){const v=Math.round(num(r[k]&&r[k].s));if(v<1||v>5)continue;RT[k]=RT[k]||{s:0,n:0};RT[k].s+=v;RT[k].n++}if(x.id===uid){MYR=r;myrLoaded=true}});if(uid)myrLoaded=true;setStats();render();checkRate();if(isAdmin&&tab==="programs")drawAdmin()},()=>{});
  db.doc("settings/main").onSnapshot(s=>{if(s.exists){SET={...DEF_SET,...s.data()};setWa();if(isAdmin&&tab!=="wa")drawAdmin()}},()=>{});
  subMine();subCred();trackVisit();
+ try{const mv=JSON.parse(sessionStorage.getItem("nf_mvh")||"[]");if(mv.length&&!isAdmin&&window.NAFES_FB&&NAFES_FB.linkByHash){sessionStorage.removeItem("nf_mvh");(async()=>{for(const h of mv){try{const o=await NAFES_FB.linkByHash(h);if(o){switchUid(o);break}}catch(e){}}})()}}catch(e){}
  if(isAdmin){db.collection("credit").onSnapshot(s=>{CREDS={};s.docs.forEach(x=>{CREDS[x.id]=x.data()||{}})},()=>{});db.collection("stats").orderBy(firebase.firestore.FieldPath.documentId(),"desc").limit(60).onSnapshot(s=>{STATS={};s.docs.forEach(x=>{STATS[x.id]=x.data()||{}});if(tab==="overview"&&!$("#modal").classList.contains("on"))drawAdmin()},()=>{})}
  if(isAdmin){db.collection("finance").onSnapshot(s=>{FIN=s.docs.map(x=>({...x.data(),id:x.id}));if(tab==="fin"&&!$("#modal").classList.contains("on"))drawAdmin()},()=>{});try{ASSETS=await c.use("assets")}catch(e){}try{DL=await c.use("downloads")}catch(e){}}
  if(isAdmin)db.collection("bookings").onSnapshot(s=>{BK={};s.docs.forEach(x=>{BK[x.id]=x.data().items||[]});drawAdmin()},()=>{});
