@@ -332,7 +332,7 @@ const openQuote=()=>{
  <form class="fm g2" id="qf" novalidate>
   <label for="qName">الاسم<input id="qName" autocomplete="name" required></label>
   <label for="qType">نوع الجهة<select id="qType">${opts(["مدرسة","جمعية","شركة","اجتماع أسري","جهة حكومية","أخرى"])}</select></label>
-  <label class="full" for="qOrg">اسم الجهة (اختياري)<input id="qOrg" placeholder="مثال: مدارس الرواد"></label>
+  <label class="full" for="qOrg">اسم الجهة (اختياري)<input id="qOrg"></label>
   <label for="qProg">نوع البرنامج<select id="qProg">${opts(["برنامج ترفيهي","برنامج تربوي وقيمي","برنامج رياضي ومسابقات","مخيم","رحلة","حفل أو فعالية","برنامج متكامل (ترفيهي وتربوي)","أخرى"])}</select></label>
   <label for="qAge">الفئة<select id="qAge">${opts(["المرحلة الابتدائية","المرحلة المتوسطة","المرحلة الثانوية","فتيات","أطفال دون سن المدرسة","عائلات (أعمار مختلطة)","كبار"])}</select></label>
   <label for="qCount">عدد المشاركين / الطلاب<input id="qCount" type="number" min="1" inputmode="numeric" placeholder="مثال: 60" required></label>
@@ -348,8 +348,6 @@ const openQuote=()=>{
   <fieldset class="full seg chk"><legend>خدمات إضافية (اختياري)</legend>
    ${["وجبات وضيافة","مواصلات","هدايا وجوائز","تصوير","تيشيرتات بشعار الجهة"].map(x=>`<label><input type="checkbox" name="qAdd" value="${x}"> ${x}</label>`).join("")}
   </fieldset>
-  <label for="qBud">الميزانية التقريبية (اختياري)<input id="qBud" placeholder="مثال: 5000 ريال"></label>
-  <label for="qPh">رقم الجوال (اختياري)<input id="qPh" inputmode="tel" dir="ltr" style="text-align:right" placeholder="05xxxxxxxx"></label>
   <label class="full" for="qNote">تفاصيل أو ملاحظات (اختياري)<textarea id="qNote" rows="3" placeholder="مثال: نبغى البرنامج يركز على العمل الجماعي"></textarea></label>
  </form>
  <div class="qprev"><b>الرسالة اللي بتنرسل:</b><pre id="qMsg"></pre></div>
@@ -374,8 +372,6 @@ const openQuote=()=>{
    "• الوقت المفضل: "+v("qTime")];
   if(v("qDate"))L.push("• التاريخ المقترح: "+v("qDate"));
   if(adds.length)L.push("• خدمات إضافية: "+adds.join("، "));
-  if(v("qBud"))L.push("• الميزانية التقريبية: "+v("qBud"));
-  if(v("qPh"))L.push("• رقم التواصل: "+v("qPh"));
   if(v("qNote"))L.push("• ملاحظات: "+v("qNote"));
   const txt=L.join("\n");
   $("#qMsg").textContent=txt;$("#qSend").href=waLink(SET.wa,txt);
