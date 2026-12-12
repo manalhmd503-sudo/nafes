@@ -877,6 +877,8 @@ $("#admin").addEventListener("change",e=>{const id=e.target.id;if(id==="ffMode")
 /* ===== routing ===== */
 const route=()=>{if(/^#(pay|rate)-/.test(location.hash)){checkHash();return}const adm=location.hash==="#admin";document.body.classList.toggle("adm",adm);if(adm){closeAll();window.scrollTo(0,0);drawAdmin()}};
 window.addEventListener("hashchange",route);
+// دخول الإدارة: اضغط شعار نافس فوق 5 مرات ورا بعض
+{let taps=0,tt=0;const lg=document.querySelector("header .logo")||document.querySelector(".logo");lg&&lg.addEventListener("click",e=>{const n=Date.now();taps=n-tt<1500?taps+1:1;tt=n;if(taps>=5){taps=0;e.preventDefault();location.hash="#admin"}})}
 
 /* ===== boot: local demo first, then live data ===== */
 const H=36e5,now=Date.now(),ln=(pid,n,a,count,price)=>({pid,n,a,count,price});
