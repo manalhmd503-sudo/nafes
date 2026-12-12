@@ -17,6 +17,31 @@
   });
   var isAdmin = function (u) { return !!(u && u.email && admins.indexOf(u.email.toLowerCase()) >= 0); };
 
+  /* ربط ولي الأمر بحسابه القديم: بصمة (اسم الطالب الثلاثي + الجوال) تشير لحسابه الأول */
+  var curOwner = null;
+  var owner = ready.then(function (u) {
+    if (!u) return null;
+    if (u.email) return (curOwner = u.uid);
+    return fs.doc("links/" + u.uid).get().then(function (d) { return (curOwner = (d.exists && d.data().o) || u.uid); })
+      .catch(function () { return (curOwner = u.uid); });
+  });
+  var HX = /^[0-9a-f]{64}$/;
+  cfg.linkByHash = function (h) {
+    if (!HX.test(h || "")) return Promise.resolve(null);
+    return owner.then(function () {
+      var u = auth.currentUser; if (!u || u.email) return null;
+      return fs.doc("lk/" + h).get().then(function (d) {
+        var o = d.exists && d.data().uid;
+        if (!o || typeof o !== "string" || o === curOwner) return null;
+        return fs.doc("links/" + u.uid).set({ o: o, h: h }).then(function () { curOwner = o; return o; });
+      });
+    }).catch(function () { return null; });
+  };
+  cfg.saveHash = function (h, o) {
+    if (!HX.test(h || "") || !o) return Promise.resolve();
+    return fs.doc("lk/" + h).get().then(function (d) { if (!d.exists) return fs.doc("lk/" + h).set({ uid: o }); }).catch(function () {});
+  };
+
   /* first admin sign-in on an empty project: copy programs + settings from data/*.json */
   var seed = function () {
     return fs.collection("programs").limit(1).get().then(function (s) {
@@ -54,7 +79,7 @@
     user: function () {
       return ready.then(function (u) {
         return {
-          id: function () { return Promise.resolve(auth.currentUser ? auth.currentUser.uid : null); },
+          id: function () { return owner; },
           canEdit: function () { var a = isAdmin(auth.currentUser); return (a ? seed() : Promise.resolve()).then(function () { return a; }); }
         };
       });

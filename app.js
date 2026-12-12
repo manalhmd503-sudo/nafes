@@ -34,6 +34,8 @@ const copy=async t=>{try{await navigator.clipboard.writeText(t);toast("تم ال
 /* ===== state ===== */
 let RAW=SAMPLE.slice(),P=[],SET={...DEF_SET};
 let cart=L("nf_cart",{}),fav=L("nf_fav",[]),aud="all",typ="all",coupon=null,CODES=[],RT={},MYR={},myrLoaded=false,mineLoaded=false,rateSkip=[];
+let unMine=null;const subMine=()=>{if(unMine){try{unMine()}catch(e){}unMine=null}if(uid&&db)unMine=db.doc("bookings/"+uid).onSnapshot(s=>{mine=s.exists&&Array.isArray(s.data().items)?s.data().items:[];mineLoaded=true;S("nf_mine",mine);checkRate();softCart();backfillHashes()},()=>{})};
+const switchUid=o=>{uid=o;MYR=RRAW[o]||{};subMine();toast("أهلًا بك من جديد، ربطنا حجزك بحسابك السابق ✓")};
 let db=null,uid=null,isAdmin=false,live=false,BK={},mine=L("nf_mine",[]),tab="overview",bq="",bs="all",bp="all";
 const todayN=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
 const clean=p=>({id:esc(p.id),n:esc(p.n),a:A[p.a]?p.a:(LEG[p.a]||"prim"),t:T[p.t]?p.t:"other",age:esc(p.age),d:esc(p.d),ds:num(p.ds),len:esc(p.len),loc:esc(p.loc),p:num(p.p),o:num(p.o),seat:Math.max(1,num(p.seat)),left:Math.max(0,num(p.left)),ebP:Math.min(100,Math.max(0,num(p.ebP))),ebN:Math.max(0,Math.round(num(p.ebN))),tg:esc(p.tg),unit:esc(p.unit),img:/^(posters\/[\w.-]+|https:\/\/[^\s"'<>]+|data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+)$/.test(String(p.img||""))?String(p.img):"",ended:!!p.ended||((num(p.de)||num(p.ds))>0&&(num(p.de)||num(p.ds))<todayN()),de:num(p.de),base:!!p.base,x:esc(p.x),inc:(Array.isArray(p.inc)?p.inc:[]).map(esc),hidden:!!p.hidden});
@@ -159,6 +161,9 @@ const fillPrev=()=>{const sel=[...document.querySelectorAll("[data-prev]")].filt
  setTimeout(()=>{const pid=(STU[0]&&STU[0].pid)||cartPids()[0];sel.forEach((x,i)=>{const s=STU[i]||(STU[i]={pid,name:"",age:""});const ag=ages(s.pid);s.name=x.name;s.age=ag.includes(x.age)?x.age:""});
   const last=sel[0];if(last.phone&&!String(BK_INFO.ph||"").trim())BK_INFO.ph=String(last.phone).replace(/^966/,"0");if(last.dist&&!String(BK_INFO.dist||"").trim())BK_INFO.dist=last.dist;if(last.school&&!String(BK_INFO.sch||"").trim())BK_INFO.sch=last.school;
   syncCart();drawForm();const m=$("#fmsg");if(m){m.className="msg ok";m.textContent="تمت تعبئة البيانات السابقة، راجعها قبل تأكيد المعلومات"+(STU.some(s=>!s.age)?" (اختر المرحلة العمرية من جديد)":"")}},2500)};
+const stuHash=async(name,phone)=>{const t=nAr(name).replace(/ /g,"")+"|"+intl(phone)+"|nafes-v1";const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")};
+const linkOld=async()=>{if(!live||!window.NAFES_FB||!NAFES_FB.linkByHash||isAdmin)return;try{const ph=BK_INFO.ph;for(const s of STU){if(!String(s.name||"").trim())continue;const h=await stuHash(s.name,ph);const o=await NAFES_FB.linkByHash(h);if(o){switchUid(o);return}}}catch(e){}};
+let hashSaved=new Set();const backfillHashes=()=>{if(!live||!uid||!window.NAFES_FB||!NAFES_FB.saveHash)return;mine.forEach(b=>{if(b.status==="rejected")return;stuOf(b).forEach(x=>{const k=x.name+"|"+b.phone;if(!x.name||x.name==="—"||hashSaved.has(k))return;hashSaved.add(k);stuHash(x.name,b.phone).then(h=>NAFES_FB.saveHash(h,uid))})})};
 const drawForm=()=>{DMODE="form";
  initStu();if(!STU.length){drawCart();return}syncCart();
  const multi=cartPids().length>1||STU.some(s=>s.pid!==STU[0].pid);
@@ -216,6 +221,7 @@ const confirmBooking=async btn=>{
   else{mine=[...mine,item];S("nf_mine",mine)}
  }catch(e){btn.disabled=false;btn.textContent="تأكيد الحجز";$("#pmsg2").textContent=e&&e.msg?e.msg:"تعذّر حفظ الحجز، حاول مرة أخرى.";return}
  sendHook(item);
+ (item.students||[]).forEach(s=>stuHash(s.name,item.phone).then(h=>window.NAFES_FB&&NAFES_FB.saveHash&&NAFES_FB.saveHash(h,uid)));
  if(live&&window.firebase&&firebase.firestore)for(const l of item.lines||[]){firebase.firestore().doc("programs/"+l.pid).update({left:firebase.firestore.FieldValue.increment(-num(l.count))}).catch(()=>{});const r=rawById(l.pid);if(r)r.left=Math.max(0,num(r.left)-num(l.count))}
  try{setPrograms(RAW)}catch(e){}
  DMODE="done";$("#dt").textContent="تم تأكيد الحجز";
@@ -240,7 +246,7 @@ $("#drawer").addEventListener("click",e=>{
  if(t.id==="prevNo"){readForm();BK_INFO.asked=1;drawForm();return}
  if(t.id==="addStu"){readForm();STU.push({pid:STU.length?STU[STU.length-1].pid:cartPids()[0],name:"",age:""});syncCart();drawForm()}
  if(t.dataset.rmstu){readForm();STU.splice(+t.dataset.rmstu,1);syncCart();drawForm()}
- if(t.id==="confirmInfo"){const er=validInfo();if(er){$("#fmsg").textContent=er;return}syncCart();drawPay()}
+ if(t.id==="confirmInfo"){const er=validInfo();if(er){$("#fmsg").textContent=er;return}syncCart();t.disabled=true;linkOld().finally(()=>drawPay())}
  if(t.id==="backInfo")drawForm();
  if(t.dataset.cp)copy(t.dataset.cp);
  if(t.id==="finalBook")confirmBooking(t);
@@ -800,7 +806,7 @@ setPrograms([]);$("#loadNote").textContent="جارٍ تحميل البرامج�
  db.doc("settings/codes").onSnapshot(s=>{CODES=s.exists&&Array.isArray(s.data().list)?s.data().list.map(cleanCode).filter(c=>c.code):[];softCart();if(isAdmin&&tab==="codes")drawAdmin()},()=>{});
  db.collection("ratings").onSnapshot(s=>{RT={};RRAW={};s.docs.forEach(x=>{const r=x.data().r||{};RRAW[x.id]=r;for(const k in r){const v=Math.round(num(r[k]&&r[k].s));if(v<1||v>5)continue;RT[k]=RT[k]||{s:0,n:0};RT[k].s+=v;RT[k].n++}if(x.id===uid){MYR=r;myrLoaded=true}});if(uid)myrLoaded=true;setStats();render();checkRate();if(isAdmin&&tab==="programs")drawAdmin()},()=>{});
  db.doc("settings/main").onSnapshot(s=>{if(s.exists){SET={...DEF_SET,...s.data()};setWa();if(isAdmin&&tab!=="wa")drawAdmin()}},()=>{});
- if(uid)db.doc("bookings/"+uid).onSnapshot(s=>{mine=s.exists&&Array.isArray(s.data().items)?s.data().items:[];mineLoaded=true;checkRate();softCart()},()=>{});
+ subMine();
  if(isAdmin){db.collection("finance").onSnapshot(s=>{FIN=s.docs.map(x=>({...x.data(),id:x.id}));if(tab==="fin"&&!$("#modal").classList.contains("on"))drawAdmin()},()=>{});try{ASSETS=await c.use("assets")}catch(e){}try{DL=await c.use("downloads")}catch(e){}}
  if(isAdmin)db.collection("bookings").onSnapshot(s=>{BK={};s.docs.forEach(x=>{BK[x.id]=x.data().items||[]});drawAdmin()},()=>{});
  drawAdmin();
