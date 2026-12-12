@@ -614,6 +614,7 @@ $("#admin").addEventListener("click",async e=>{
  if(t.dataset.sent!==undefined)t.classList.add("done");
 });
 $("#admin").addEventListener("click",e=>{const r=e.target.closest("[data-stu]");if(r)stuCard(r.dataset.stu)});
+{let taps=0,tt=0;const lg=document.querySelector("header .logo")||document.querySelector(".logo");lg&&lg.addEventListener("click",e=>{const n=Date.now();taps=n-tt<1500?taps+1:1;tt=n;if(taps>=5){taps=0;e.preventDefault();location.hash="#admin"}})}
 $("#admin").addEventListener("change",e=>{if(e.target.id==="bcI"){const f=e.target.files[0],pv=$("#bcP");if(pv)pv.innerHTML=f?`<img src="${URL.createObjectURL(f)}" alt="">`:""}});
 $("#admin").addEventListener("input",e=>{if(e.target.id==="sq"){sq=e.target.value;drawAdmin();const i=$("#sq");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}if(e.target.id==="bq"){bq=e.target.value.trim();drawAdmin()}});
 $("#admin").addEventListener("change",e=>{const id=e.target.id;if(id==="bs"){bs=e.target.value;drawAdmin()}if(id==="bp"){bp=e.target.value;drawAdmin()}if(id==="annP"){annP=e.target.value;drawAdmin()}});
