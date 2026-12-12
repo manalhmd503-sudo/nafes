@@ -398,7 +398,7 @@ const visitsHtml=()=>{const days=[...Array(14)].map((_,i)=>rKey(Date.now()-(13-i
 /* ===== ADMIN ===== */
 const allB=()=>Object.entries(BK).flatMap(([doc,items])=>(Array.isArray(items)?items:[]).map((it,i)=>({...it,doc,i}))).sort((a,b)=>num(b.at)-num(a.at));
 const adminLines=()=>`<div class="note" style="text-align:start">${live?"البيانات محفوظة ومتزامنة لحظيًا.":"وضع العرض: لا توجد قاعدة بيانات متصلة، والتعديلات لا تُحفظ."}${window.fbAuth&&window.fbAuth.email()?` · ${esc(window.fbAuth.email())} <button class="mini" id="fbOut" type="button">تسجيل الخروج</button>`:""}</div>`;
-const kpis=list=>{const ben=benTotal();
+const kpis=list=>{const ben=Math.round(num(SET.ben))+P.filter(p=>!p.base).reduce((t,p)=>t+Math.max(0,num(p.seat)-num(p.left)),0);
  let net=0;try{const sv=ff;ff={from:"",to:"",pid:"all"};net=finCalc().net;ff=sv}catch(e){}
  return [["عدد المستفيدين",ben.toLocaleString("en-US")],["عدد البرامج",P.length],["بانتظار التأكيد",list.filter(b=>(b.status||"new")==="new").length],["صافي الإيرادات",sar(net)]]};
 const drawOverview=()=>{
