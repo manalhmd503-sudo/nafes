@@ -83,7 +83,10 @@ async function loadMedia(image) {
   return m;
 }
 async function handleAuto() {
-  for (const a of await getJson('auto')) {
+  const list = await getJson('auto');
+  if (!Array.isArray(list)) return;
+  for (const a of list) {
+    if (!a || !a.row || !a.text || !a.phone) continue;   // السكربت القديم يرجّع قائمة ثانية: نتجاهلها
     try {
       const id = await client.getNumberId(normPhone(a.phone));
       if (!id) { await post({ action: 'automark', row: a.row, status: 'الرقم ليس على واتساب' }); continue; }
