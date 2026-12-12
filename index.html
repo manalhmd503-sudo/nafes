@@ -238,6 +238,18 @@ body:has(.drawer.on),body:has(.modal.on){overflow:hidden}
 .sub{margin:22px 0 6px;font-size:16px}
 .mine{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
 .mine small{display:block;color:var(--mute)}
+.due{display:block;color:#c0392b!important;font-size:12.5px;font-weight:500;margin-top:2px}
+.mine .mini{margin-top:6px;display:inline-block}
+.due-box{margin-top:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#f7931e 12%,transparent);border:1px solid color-mix(in srgb,#f7931e 35%,transparent);font-size:14px;line-height:1.7;text-align:start}
+.attl{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-top:6px}
+.att{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:none;text-align:start;font:inherit;color:inherit;cursor:pointer}
+.att b{font-size:13px;color:var(--mute);white-space:nowrap}
+.att.on{border-color:#2f8a50;background:color-mix(in srgb,#2f8a50 10%,transparent)}.att.on b{color:#2f8a50}
+.crf{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.crf input{flex:1 1 140px;min-height:44px}
+.msgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.msgs label{display:flex;flex-direction:column;gap:6px;font-weight:700}.msgs label span small{display:block;font-weight:400}
+.msgs textarea{width:100%;font:inherit;font-weight:400;line-height:1.6;padding:10px;border-radius:10px;border:1px solid var(--line);resize:vertical}
+.msgs .mini{align-self:flex-start}
 .pill{display:inline-block;white-space:nowrap;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
 .wa{position:fixed;right:16px;bottom:20px;z-index:35;width:56px;height:56px;border-radius:50%;background:#25d366;display:grid;place-items:center;box-shadow:0 6px 18px rgb(0 0 0/.18)}
 .wa svg{width:30px;height:30px}
@@ -471,8 +483,8 @@ td small{display:block;color:var(--mute);font-size:13px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261212e"></script>
-<script src="fb.js?v=20261212e"></script>
-<script src="app.js?v=20261212e"></script>
+<script src="firebase-config.js?v=20261212f"></script>
+<script src="fb.js?v=20261212f"></script>
+<script src="app.js?v=20261212f"></script>
 </body>
 </html>

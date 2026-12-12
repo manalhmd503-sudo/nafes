@@ -65,6 +65,36 @@ async function handleBookings() {
   }
 }
 
+// الرسائل التلقائية من الموقع (رسالة الحجز بالحساب والمبلغ، تنبيه التحويل، الإلغاء، التذكير، التقييم، الملخص اليومي)
+// تشتغل دائمًا حتى لو الإعلانات مقفلة، لأنها رسائل خاصة بحجز العميل
+const mediaCache = {};
+async function loadMedia(image) {
+  if (!image) return null;
+  if (mediaCache[image]) return mediaCache[image];
+  let m = null;
+  if (/^url:https:\/\/nafes-sa\.web\.app\/[\w.-]+\.(jpe?g|png)$/.test(image)) {
+    m = await MessageMedia.fromUrl(image.slice(4), { unsafeMime: true });
+  } else if (/^fs:[a-z0-9]{10,40}$/.test(image)) {
+    const r = await fetch('https://firestore.googleapis.com/v1/projects/nafes-980b6/databases/(default)/documents/msgimg/' + image.slice(3));
+    const x = String(((await r.json()).fields || {}).img?.stringValue || '').match(/^data:(image\/(?:jpeg|png));base64,(.+)$/);
+    if (x) m = new MessageMedia(x[1], x[2], 'nafes.jpg');
+  }
+  if (m) mediaCache[image] = m;
+  return m;
+}
+async function handleAuto() {
+  for (const a of await getJson('auto')) {
+    try {
+      const id = await client.getNumberId(normPhone(a.phone));
+      if (!id) { await post({ action: 'automark', row: a.row, status: 'الرقم ليس على واتساب' }); continue; }
+      let media = null; try { media = await loadMedia(a.image); } catch (e) { console.log('تعذّر تحميل الصورة', e.message); }
+      if (media) await client.sendMessage(id._serialized, media, { caption: a.text }); else await client.sendMessage(id._serialized, a.text);
+      await post({ action: 'automark', row: a.row, status: 'أُرسلت' }); console.log('رسالة تلقائية أُرسلت', a.row);
+    } catch (e) { console.log('فشل', a.row, e.message); await post({ action: 'automark', row: a.row, status: 'فشل: ' + String(e.message).slice(0, 60) }); }
+    await sleep(2000);
+  }
+}
+
 // الإعلانات: أضف صفًا في تبويب «الإعلانات» واكتب في خانة الحالة «جاهز». يُرسل لكل «العملاء» الفعّالين
 async function handleAds() {
   if (!ADS_ENABLED) return;
@@ -90,7 +120,7 @@ async function handleAds() {
     let ok = done.size, bad = 0;
     await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
     for (const c of todo) {
-      await handleBookings();
+      await handleAuto(); await handleBookings();
       try {
         const id = await client.getNumberId(c.phone);
         if (!id) { bad++; fs.appendFileSync(log, c.phone + '\n'); continue; }
@@ -135,7 +165,7 @@ async function importChats() {
 
 async function cycle() {
   if (busy) return; busy = true;
-  try { await handleBookings(); await handleAds(); }
+  try { await handleAuto(); await handleBookings(); await handleAds(); }
   catch (e) { console.log('خطأ:', e.message); } finally { busy = false; }
 }
 client.on('ready', () => { const me = client.info && client.info.wid && client.info.wid.user; if (me !== MY_NUMBER) console.log('تنبيه: الرقم المربوط (' + me + ') ليس رقم المؤسسة ' + MY_NUMBER); fs.mkdirSync(ADS_DIR, { recursive: true }); console.log('جاهز. يفحص الحجوزات والإعلانات كل', POLL_SECONDS, 'ثانية'); importChats().then(() => { cycle(); setInterval(cycle, POLL_SECONDS * 1000); }); });

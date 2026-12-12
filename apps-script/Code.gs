@@ -35,6 +35,7 @@ function doPost(e) {
     if (d.action === 'optout') return optOut_(d);
     if (d.action === 'import') return import_(d);
     if (d.action === 'pmsg') return progMsg_(d);
+    if (d.action === 'automark') return autoMark_(d);
     d.phone = normPhone_(d.phone);
     if (!/^NF-\d{5}$/.test(d.ref || '') || !/^\d{10,15}$/.test(d.phone)) return out('bad');
     const sh = sheet_();
@@ -46,7 +47,10 @@ function doPost(e) {
       clip(d.kids, 500), Number(d.count) || 0, Number(d.total) || 0, clip((d.tr ? d.tr + ' ' : '') + (d.notes || ''), 400), 'جارٍ الإرسال'
     ]]);
     addCustomer_(d.phone, d.name, 'حجز');   // أي عميل حجز يُضاف لقائمة العملاء
-    sh.getRange(row, HEAD.length).setValue(sendWa_(d));  // بدون مفاتيح Meta يبقى الصف «بانتظار الإرسال» ليرسله برنامج wa-sender
+    // الرسالة الجديدة (الحساب والمبلغ ورابط الإيصال) تنبني من بيانات الحجز في قاعدة البيانات، وإذا تعذّر نرجع للطريقة القديمة
+    let st = null;
+    try { if (bookingMsg_(d)) st = 'في الرسائل التلقائية'; } catch (er) { st = null; }
+    sh.getRange(row, HEAD.length).setValue(st || sendWa_(d));  // بدون مفاتيح Meta يبقى الصف «بانتظار الإرسال» ليرسله برنامج wa-sender
     return out('ok');
   } catch (err) {
     return out('err');
@@ -113,6 +117,7 @@ function doGet(e) {
   if (!e || !e.parameter || !keyOk_(e.parameter.key)) return out('no');
   if (e.parameter.action === 'ads') return json_(pendingAds_());
   if (e.parameter.action === 'customers') return json_(customers_());
+  if (e.parameter.action === 'auto') return json_(pendingAuto_());
   const sh = sheet_(), last = sh.getLastRow(), list = [];
   if (last > 1) {
     const v = sh.getRange(2, 1, last - 1, HEAD.length).getValues();
@@ -231,4 +236,229 @@ function import_(d) {
     if (/^\d{10,15}$/.test(ph)) { addCustomer_(ph, '', 'محادثة واتساب'); n++; }
   });
   return out('ok ' + n);
+}
+
+/* ===================================================================
+   الرسائل والمهام التلقائية (تشتغل كل 15 دقيقة من مشغّل زمني)
+   - رسالة الحجز: الحساب والآيبان وصورة الباركود والمبلغ ورابط إرفاق الإيصال
+   - بعد 24 ساعة بدون إيصال: تنبيه، وبعد 48 ساعة (أو عند بداية البرنامج) يُلغى الحجز وترجع المقاعد
+   - تذكير قبل البرنامج بيوم، وطلب التقييم بعد نهايته
+   - ملخص يومي الساعة 10 مساءً لجوال الإدارة (Script property: ADMIN_PHONE)
+   القراءة والكتابة في Firestore بصلاحية صاحب السكربت (مالك مشروع Firebase)، بدون أي مفتاح سري
+   =================================================================== */
+const PROJECT = 'nafes-980b6';
+const FSB = 'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents';
+const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents/';
+const SITE = 'https://nafes-sa.web.app';
+const QR_IMG = 'url:' + SITE + '/qr-bank.jpg';
+const AUTO = 'رسائل تلقائية', AUHEAD = ['المفتاح', 'الوقت', 'الجوال', 'النص', 'الصورة', 'الحالة', 'النوع', 'رقم الحجز'];
+const HR = 36e5, TZ = 'Asia/Riyadh';
+const DEF_BANK = { name: 'مصرف الراجحي', holder: 'مؤسسة نافس الترفيه', acc: '296000010006085265989', iban: 'SA6780000296608015265989' };
+// نفس النصوص الافتراضية في الموقع (app.js: DEF_MSG). تتعدّل من لوحة الإدارة > الإعدادات والرسائل
+const DEF_MSG = {
+  book: 'السلام عليكم ولي أمر الطالب {الطالب}\nتم تأكيد الحجز رقم {الرقم} في {البرنامج}\nالمبلغ المطلوب: {المبلغ}\n\n{البنك} · {المستفيد}\nرقم الحساب: {الحساب}\nالآيبان: {الآيبان}\n\nبعد التحويل أرفق صورة الإيصال من هنا:\n{الرابط}\n\nيرجى تحويل الرسوم {المهلة}، وإذا لم يتم التحويل سيتم إلغاء الحجز تلقائيًا.\n\nنافس للترفيه...نبني قيم ونصنع أثر',
+  bookPaid: 'السلام عليكم ولي أمر الطالب {الطالب}\nتم تأكيد الحجز رقم {الرقم} في {البرنامج}\nاستلمنا إيصال التحويل وبنراجعه ونأكد لكم.\nنسأل الله أن ينفع به ويبلغ ابنكم ما تتمنون.\n\nنافس للترفيه...نبني قيم ونصنع أثر',
+  warn: 'تنبيه: لم يتم تحويل رسوم الحجز رقم {الرقم} للطالب {الطالب} في {البرنامج} (المبلغ {المبلغ}).\nإذا لم يتم التحويل وإرفاق الإيصال {المهلة} سيتم إلغاء الحجز تلقائيًا.\n\nأرفق الإيصال من هنا:\n{الرابط}\n\nنافس للترفيه',
+  cancel: 'تم إلغاء الحجز رقم {الرقم} للطالب {الطالب} في {البرنامج} لعدم تحويل الرسوم.\nإذا تبون تسجلون من جديد تقدرون من الموقع، أو تواصلوا معنا.\n\nنافس للترفيه',
+  remind: 'تذكير: برنامج {البرنامج} يبدأ بكرة {الموعد} {الوقت}\nالموقع: {الموقع}\nننتظر {الطالب} على خير 🌟\n\nنافس للترفيه...نبني قيم ونصنع أثر',
+  rate: 'شكرًا لمشاركة {الطالب} في {البرنامج} 🌟\nيهمنا رأيكم، قيّموا البرنامج من هنا:\n{الرابط}\n\nنافس للترفيه'
+};
+
+/* ---------- Firestore REST ---------- */
+function fsFetch_(path, method, body) {
+  const o = { method: method || 'get', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': PROJECT } };
+  if (body) { o.contentType = 'application/json'; o.payload = JSON.stringify(body); }
+  const r = UrlFetchApp.fetch(FSB + path, o), c = r.getResponseCode();
+  if (c === 404) return null;
+  if (c >= 300) throw new Error('firestore ' + c + ': ' + r.getContentText().slice(0, 300));
+  return JSON.parse(r.getContentText() || '{}');
+}
+function fv_(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('mapValue' in v) { const o = {}, f = v.mapValue.fields || {}; Object.keys(f).forEach(k => o[k] = fv_(f[k])); return o; }
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fv_);
+  return null;
+}
+function tv_(x) {
+  if (x === null || x === undefined) return { nullValue: null };
+  if (Array.isArray(x)) return { arrayValue: x.length ? { values: x.map(tv_) } : {} };
+  if (typeof x === 'boolean') return { booleanValue: x };
+  if (typeof x === 'number') return Number.isInteger(x) ? { integerValue: String(x) } : { doubleValue: x };
+  if (typeof x === 'object') { const f = {}; Object.keys(x).forEach(k => { if (x[k] !== undefined) f[k] = tv_(x[k]); }); return { mapValue: { fields: f } }; }
+  return { stringValue: String(x) };
+}
+const docOf_ = d => ({ id: d.name.split('/').pop(), updateTime: d.updateTime, data: fv_({ mapValue: { fields: d.fields || {} } }) });
+function fsDoc_(path) { const d = fsFetch_(path); return d ? docOf_(d) : null; }
+function fsList_(col) {
+  const out = []; let tok = '';
+  for (let i = 0; i < 30; i++) {
+    const r = fsFetch_('/' + col + '?pageSize=300' + (tok ? '&pageToken=' + encodeURIComponent(tok) : ''));
+    ((r && r.documents) || []).forEach(d => out.push(docOf_(d)));
+    tok = r && r.nextPageToken; if (!tok) break;
+  }
+  return out;
+}
+
+/* ---------- نصوص الرسائل ---------- */
+function settings_() { const s = fsDoc_('/settings/main'); return (s && s.data) || {}; }
+function tpl_(set, k) { const m = set.msg || {}; return String(m[k] || '').trim() || DEF_MSG[k]; }
+function fill_(t, v) { return String(t).replace(/\{([^{}]{1,20})\}/g, (a, k) => v[k] != null ? String(v[k]) : a).replace(/[ \t]+\n/g, '\n').trim(); }
+const sar_ = n => (Math.round(Number(n || 0) * 100) / 100).toLocaleString('en-US') + ' ر.س';
+const dayKey_ = ms => Utilities.formatDate(new Date(ms), TZ, 'yyyyMMdd');
+function progStart_(p) {
+  const s = String((p && p.ds) || ''); if (!/^\d{8}$/.test(s)) return 0;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(p.t1 || ''));
+  return Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), (m ? +m[1] : 8) - 3, m ? +m[2] : 0);
+}
+function progEndKey_(p) { return String((p && (p.de || p.ds)) || ''); }
+function hm_(t) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); if (!m) return ''; let h = +m[1]; const pm = h >= 12; h = h % 12 || 12; return 'الساعة ' + h + ':' + m[2] + (pm ? ' مساءً' : ' صباحًا'); }
+function stuNames_(it, pid) {
+  let s = Array.isArray(it.students) ? it.students : [];
+  if (pid != null && s.length && s[0] && s[0].pid !== undefined) s = s.filter(x => String(x.pid) === String(pid));
+  let n = s.map(x => String(x.name || '').trim()).filter(Boolean);
+  if (!n.length) n = String(it.kids || '').split(/\n|،/).map(x => x.split(/\s[–-]\s/)[0].trim()).filter(Boolean);
+  return n.join(' و ') || String(it.name || '');
+}
+function vars_(it, set, extra) {
+  const B = (set.bank && (set.bank.iban || set.bank.acc)) ? set.bank : DEF_BANK;
+  const v = { 'الطالب': stuNames_(it), 'الرقم': it.ref, 'البرنامج': (it.lines || []).map(l => l.n).join('، '), 'المبلغ': sar_(it.pay != null ? it.pay : it.total),
+    'البنك': B.name || '', 'المستفيد': B.holder || '', 'الحساب': B.acc || '', 'الآيبان': B.iban || '',
+    'الرابط': SITE + '/#pay-' + it.ref, 'المهلة': it.soon ? 'قبل بداية البرنامج' : 'خلال 24 ساعة' };
+  Object.keys(extra || {}).forEach(k => v[k] = extra[k]);
+  return v;
+}
+
+/* ---------- طابور الرسائل التلقائية (يرسلها برنامج wa-sender) ---------- */
+function autoKeys_(sh) { const l = sh.getLastRow(); return l > 1 ? sh.getRange(2, 1, l - 1, 1).getValues().flat().map(String) : []; }
+function queue_(key, phone, text, img, type, ref, keys) {
+  phone = normPhone_(phone);
+  if (!/^\d{10,15}$/.test(phone) || !text) return false;
+  const sh = tab_(AUTO, AUHEAD), have = keys || autoKeys_(sh);
+  if (have.indexOf(key) >= 0) return false;
+  sh.getRange(sh.getLastRow() + 1, 1, 1, AUHEAD.length).setValues([[key, new Date(), "'" + phone, clip(text, 3000), img || '', 'جاهز', type, ref || '']]);
+  have.push(key);
+  return true;
+}
+function pendingAuto_() {
+  const sh = tab_(AUTO, AUHEAD), last = sh.getLastRow(), list = [];
+  if (last < 2) return list;
+  const v = sh.getRange(2, 1, last - 1, AUHEAD.length).getValues();
+  for (let i = 0; i < v.length && list.length < 10; i++)
+    if (String(v[i][5]) === 'جاهز') list.push({ row: i + 2, phone: normPhone_(v[i][2]), text: String(v[i][3]), image: String(v[i][4] || '') });
+  return list;
+}
+function autoMark_(d) {
+  if (!keyOk_(d.key)) return out('no');
+  const sh = tab_(AUTO, AUHEAD), row = Number(d.row);
+  if (!(row >= 2 && row <= sh.getLastRow())) return out('none');
+  sh.getRange(row, 6).setValue(clip(d.status, 100));
+  return out('ok');
+}
+
+/** رسالة الحجز: تتأكد إن الحجز موجود فعلًا في قاعدة البيانات وتاخذ الجوال والمبلغ منه */
+function bookingMsg_(d) {
+  if (!/^[A-Za-z0-9]{10,40}$/.test(String(d.uid || ''))) return false;
+  const doc = fsDoc_('/bookings/' + d.uid);
+  const it = doc && (doc.data.items || []).filter(x => x && x.ref === d.ref)[0];
+  if (!it) return false;
+  const set = settings_(), paid = it.receipt === true || it.paid === 'credit';
+  return queue_(it.ref + '|book', it.phone, fill_(tpl_(set, paid ? 'bookPaid' : 'book'), vars_(it, set)), paid ? '' : QR_IMG, 'حجز', it.ref) || true;
+}
+
+/** تشتغل كل 15 دقيقة */
+function autoJobs() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return;
+  try {
+    const now = Date.now(), hour = Number(Utilities.formatDate(new Date(), TZ, 'H')), today = dayKey_(now), tomorrow = dayKey_(now + 24 * HR);
+    const set = settings_(), progs = {}, rated = {};
+    fsList_('programs').forEach(p => progs[p.id] = p.data);
+    fsList_('ratings').forEach(r => rated[r.id] = (r.data && r.data.r) || {});
+    const sh = tab_(AUTO, AUHEAD), keys = autoKeys_(sh), books = fsList_('bookings');
+    books.forEach(doc => {
+      if (doc.id === 'demo') return;
+      const items = doc.data.items || [], cancels = [], incs = {};
+      items.forEach(it => {
+        if (!it || it.sample || !it.ref) return;
+        const st = it.status || 'new';
+        // 1) التحويل خلال 24 ساعة، وإلا تنبيه، ثم إلغاء تلقائي
+        if (st === 'new' && Number(it.due) > 0 && it.receipt !== true && it.paid !== 'credit') {
+          const due = Number(it.due), at = Number(it.at) || now;
+          if (now >= due) {
+            it.status = 'rejected'; it.unpaid = true; it.cancelAt = now; cancels.push(it);
+            (it.lines || []).forEach(l => { if (progs[l.pid]) incs[l.pid] = (incs[l.pid] || 0) + (Number(l.count) || 0); });
+          } else if (now >= at + 24 * HR) {
+            const soon = due < at + 47 * HR;
+            queue_(it.ref + '|warn', it.phone, fill_(tpl_(set, 'warn'), vars_(it, set, { 'المهلة': soon ? 'قبل بداية البرنامج' : 'خلال 24 ساعة القادمة' })), QR_IMG, 'تنبيه التحويل', it.ref, keys);
+          }
+        }
+        // 2) تذكير قبل البرنامج بيوم، وطلب التقييم بعد نهايته (للحجوزات المؤكدة)
+        if (st === 'accepted') (it.lines || []).forEach(l => {
+          const p = progs[l.pid]; if (!p) return;
+          const one = Object.assign({}, it, { lines: [l] }), stu = stuNames_(it, l.pid);
+          if (hour >= 16 && String(p.ds) === tomorrow)
+            queue_(it.ref + '|' + l.pid + '|remind', it.phone, fill_(tpl_(set, 'remind'), vars_(one, set, { 'الطالب': stu, 'الموعد': p.d || '', 'الوقت': hm_(p.t1), 'الموقع': p.loc || '' })), '', 'تذكير البرنامج', it.ref, keys);
+          const ek = progEndKey_(p), uidR = rated[doc.id] || {};
+          if (hour >= 17 && /^\d{8}$/.test(ek) && today > ek && today <= dayKey_(Date.UTC(+ek.slice(0, 4), +ek.slice(4, 6) - 1, +ek.slice(6, 8), 9) + 3 * 24 * HR) && !uidR[l.pid])
+            queue_(it.ref + '|' + l.pid + '|rate', it.phone, fill_(tpl_(set, 'rate'), vars_(one, set, { 'الطالب': stu, 'الرابط': SITE + '/#rate-' + encodeURIComponent(l.pid) })), '', 'طلب التقييم', it.ref, keys);
+        });
+      });
+      if (cancels.length) {
+        const writes = [{ update: { name: DOCS + 'bookings/' + doc.id, fields: { items: tv_(items) } }, updateMask: { fieldPaths: ['items'] }, currentDocument: { updateTime: doc.updateTime } }];
+        Object.keys(incs).forEach(pid => { if (incs[pid] > 0) writes.push({ transform: { document: DOCS + 'programs/' + pid, fieldTransforms: [{ fieldPath: 'left', increment: { integerValue: String(incs[pid]) } }] } }); });
+        try {
+          fsFetch_(':commit', 'post', { writes: writes });
+          cancels.forEach(it => queue_(it.ref + '|cancel', it.phone, fill_(tpl_(set, 'cancel'), vars_(it, set)), '', 'إلغاء لعدم السداد', it.ref, keys));
+        } catch (e) { console.log('تعذّر إلغاء حجوزات ' + doc.id + ': ' + e.message); }   // غالبًا تعدّل الحجز بنفس اللحظة، تنعاد المحاولة بعد 15 دقيقة
+      }
+    });
+    // 3) الملخص اليومي الساعة 10 مساءً
+    const P = PropertiesService.getScriptProperties();
+    if (hour >= 22 && P.getProperty('sum_day') !== today) { dailySummary_(books, progs, rated, keys); P.setProperty('sum_day', today); }
+  } finally { lock.releaseLock(); }
+}
+
+function dailySummary_(books, progs, rated, keys) {
+  const to = PropertiesService.getScriptProperties().getProperty('ADMIN_PHONE');
+  if (!to) return;
+  const now = Date.now(), today = dayKey_(now), tomorrow = dayKey_(now + 24 * HR);
+  let nNew = 0, sumNew = 0, pend = 0, pendR = 0, wait = 0, canc = 0, nRate = 0;
+  const kids = {};
+  books.forEach(doc => {
+    if (doc.id === 'demo') return;
+    (doc.data.items || []).forEach(it => {
+      if (!it || it.sample) return;
+      const st = it.status || 'new';
+      if (dayKey_(Number(it.at) || 0) === today) { nNew++; sumNew += Number(it.total) || 0; }
+      if (st === 'new') { pend++; if (it.receipt === true || it.paid === 'credit') pendR++; else if (Number(it.due) > 0) wait++; }
+      if (it.unpaid && dayKey_(Number(it.cancelAt) || 0) === today) canc++;
+      if (st !== 'rejected') (it.lines || []).forEach(l => { const p = progs[l.pid]; if (p && String(p.ds) === tomorrow) kids[l.pid] = (kids[l.pid] || 0) + (Number(l.count) || 0); });
+    });
+  });
+  Object.keys(rated).forEach(u => Object.keys(rated[u] || {}).forEach(k => { const r = rated[u][k]; if (r && dayKey_(Number(r.at) || 0) === today) nRate++; }));
+  let vis = { v: 0, u: 0 }; try { const s = fsDoc_('/stats/' + today); if (s) vis = s.data; } catch (e) {}
+  const tm = Object.keys(kids).map(pid => '  - ' + (progs[pid].n || '') + ': ' + kids[pid] + ' طالب');
+  const text = ['ملخص نافس اليوم ' + Utilities.formatDate(new Date(), TZ, 'd/M/yyyy'), '',
+    '• حجوزات جديدة: ' + nNew + (nNew ? ' (' + sar_(sumNew) + ')' : ''),
+    '• بانتظار تأكيدك: ' + pend + (pendR ? ' (منها ' + pendR + ' أرفقت الإيصال)' : ''),
+    '• بانتظار التحويل: ' + wait,
+    '• أُلغيت اليوم لعدم السداد: ' + canc,
+    '• تقييمات جديدة: ' + nRate,
+    '• زيارات الموقع: ' + (Number(vis.v) || 0) + ' (زوار: ' + (Number(vis.u) || 0) + ')',
+    tm.length ? '• برامج تبدأ بكرة:\n' + tm.join('\n') : '• ما فيه برامج تبدأ بكرة',
+    '', 'التفاصيل في لوحة الإدارة: ' + SITE + '/#admin'].join('\n');
+  queue_('summary|' + today, to, text, '', 'الملخص اليومي', '', keys);
+}
+
+/** شغّلها مرة وحدة من المحرر: تسوي المشغّل الزمني كل 15 دقيقة */
+function setupTriggers() {
+  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'autoJobs') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('autoJobs').timeBased().everyMinutes(15).create();
+  autoJobs();
 }

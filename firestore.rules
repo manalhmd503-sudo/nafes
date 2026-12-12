@@ -36,7 +36,24 @@ service cloud.firestore {
         && id == request.resource.data.uid + '_' + request.resource.data.ref
         && request.resource.data.img is string && request.resource.data.img.size() < 900000;
       allow read: if isAdmin() || own(resource.data.uid);
-      allow update, delete: if isAdmin();
+      // ولي الأمر يقدر يغيّر صورة الإيصال لحجزه
+      allow update: if isAdmin() || (me(resource.data.uid)
+        && request.resource.data.uid == resource.data.uid && request.resource.data.ref == resource.data.ref
+        && request.resource.data.img is string && request.resource.data.img.size() < 900000);
+      allow delete: if isAdmin();
+    }
+    // رصيد الطالب: تضيفه الإدارة، وولي الأمر يقرأ رصيده فقط
+    match /credit/{uid}  { allow read: if isAdmin() || me(uid); allow write: if isAdmin(); }
+    // تحضير الطلاب
+    match /attend/{pid}  { allow read, write: if isAdmin(); }
+    // عدّاد زيارات الموقع لكل يوم: يزيد واحد بس
+    match /stats/{d} {
+      allow read, delete: if isAdmin();
+      allow create: if d.matches('^[0-9]{8}$') && request.resource.data.keys().hasOnly(['v', 'u'])
+        && request.resource.data.v == 1 && request.resource.data.get('u', 0) in [0, 1];
+      allow update: if request.resource.data.keys().hasOnly(['v', 'u'])
+        && request.resource.data.v == resource.data.get('v', 0) + 1
+        && request.resource.data.get('u', 0) - resource.data.get('u', 0) in [0, 1];
     }
     // بصمة (اسم الطالب + الجوال) تشير لحساب ولي الأمر
     match /lk/{h} {
