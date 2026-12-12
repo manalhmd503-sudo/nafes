@@ -319,7 +319,7 @@ $("#bnHome").onclick=()=>{bnOn("bnHome");closeAll();window.scrollTo({top:0,behav
 $("#bnProg").onclick=()=>{bnOn("bnProg");closeAll();setF("all","all");document.getElementById("programs").scrollIntoView({behavior:"smooth"})};
 $("#bnFav").onclick=()=>{bnOn("bnFav");closeAll();setF("fav","all");document.getElementById("programs").scrollIntoView({behavior:"smooth"})};
 $("#bnCart").onclick=()=>{bnOn("bnCart");openCart()};
-const benAuto=()=>P.filter(p=>!p.base).reduce((s,p)=>s+Math.max(0,num(p.seat)-num(p.left)),0);
+const benAuto=()=>P.filter(p=>p.ended&&!p.base).reduce((s,p)=>s+Math.max(0,num(p.seat)-num(p.left)),0);
 const benTotal=()=>Math.round(num(SET.ben))+benAuto();
 const rateAll=()=>{let s=0,n=0;for(const k in RT){s+=RT[k].s;n+=RT[k].n}const bn=Math.max(0,Math.round(num(SET.ben)));return n+bn?(num(SET.rate)*bn+s)/(bn+n):num(SET.rate)};
 const setStats=()=>{if(!$("#stBen"))return;const b=benTotal(),r=Math.min(5,rateAll());$("#stBen").textContent="+"+b.toLocaleString("en-US");$("#stRate").textContent=r.toFixed(1);$("#stStars").style.setProperty("--p",(r/5*100)+"%")};
@@ -519,7 +519,7 @@ const drawWa=()=>{
   <label for="sBkH">اسم المستفيد<input id="sBkH"></label>
   <label for="sBkA">رقم الحساب<input id="sBkA" dir="ltr"></label>
   <label for="sBkI">الآيبان (IBAN)<input id="sBkI" dir="ltr" placeholder="SA…"></label>
-  <label for="sBen">عدد المستفيدين (نفس الرقم في الصفحة الرئيسية، ويزيد تلقائيًا مع كل تسجيل)<input id="sBen" type="number" min="0" inputmode="numeric"></label>
+  <label for="sBen">عدد المستفيدين (نفس الرقم في الصفحة الرئيسية، ويزيد تلقائيًا بعد انتهاء كل برنامج)<input id="sBen" type="number" min="0" inputmode="numeric"></label>
   <label for="sRate">التقييم الأساسي من 5<input id="sRate" type="number" min="0" max="5" step="0.1" inputmode="decimal"></label>
   <p class="note" style="text-align:start;margin:0">العدد الظاهر في الموقع = عدد المستفيدين الأساسي + المشاركين المؤكدين في كل برنامج جديد ينتهي. والتقييم الظاهر = التقييم الأساسي محسوبًا على عدد المستفيدين الأساسي، مدموجًا مع تقييمات أولياء الأمور الجديدة.</p>
     <button class="btn bl" id="saveSet" type="button">حفظ الإعدادات</button></form></div></div>
