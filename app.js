@@ -581,7 +581,14 @@ const shrinkMsgImg=f=>new Promise((res,rej)=>{if(!/^image\//.test(f.type))return
  img.onload=()=>{const k=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);let q=.85,d=c.toDataURL("image/jpeg",q);while(d.length>700000&&q>.4){q-=.1;d=c.toDataURL("image/jpeg",q)}res(d)};
  img.onerror=()=>{URL.revokeObjectURL(u);rej(0)};img.src=u});
 const shrinkPoster=f=>new Promise((res,rej)=>{if(!/^image\//.test(f.type))return rej(0);const u=URL.createObjectURL(f),img=new Image();
- img.onload=()=>{const k=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);let q=.85,d=c.toDataURL("image/webp",q);if(!/^data:image\/webp/.test(d))d=c.toDataURL("image/jpeg",q);while(d.length>650000&&q>.4){q-=.1;d=c.toDataURL(/webp/.test(d)?"image/webp":"image/jpeg",q)}res(d)};
+ img.onload=()=>{URL.revokeObjectURL(u);
+  // جودة أعلى للبوستر: أبعاد أكبر وتصغير على مراحل عشان النص يبقى واضح، مع حد لحجم المستند في قاعدة البيانات
+  const draw=max=>{let w=img.naturalWidth,h=img.naturalHeight,src=img;const k=Math.min(1,max/Math.max(w,h)),tw=Math.round(w*k),th=Math.round(h*k);
+   while(w/2>tw){const t=document.createElement("canvas");t.width=Math.round(w/2);t.height=Math.round(h/2);const tx=t.getContext("2d");tx.imageSmoothingQuality="high";tx.drawImage(src,0,0,t.width,t.height);src=t;w=t.width;h=t.height}
+   const c=document.createElement("canvas");c.width=tw;c.height=th;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,tw,th);x.imageSmoothingQuality="high";x.drawImage(src,0,0,tw,th);return c};
+  let d="";for(const max of [1800,1500,1200,1000]){const c=draw(max);let q=.92,t=c.toDataURL("image/webp",q);const ty=/^data:image\/webp/.test(t)?"image/webp":"image/jpeg";if(ty!=="image/webp")t=c.toDataURL(ty,q);
+   while(t.length>900000&&q>.6){q-=.08;t=c.toDataURL(ty,q)}d=t;if(t.length<=900000)break}
+  res(d)};
  img.onerror=()=>{URL.revokeObjectURL(u);rej(0)};img.src=u});
 const shrinkLogo=f=>new Promise((res,rej)=>{if(!/^image\//.test(f.type))return rej(0);const u=URL.createObjectURL(f),img=new Image();
  img.onload=()=>{const k=Math.min(1,240/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);let d=c.toDataURL("image/png");if(d.length>180000)d=c.toDataURL("image/webp",.9);res(d)};
