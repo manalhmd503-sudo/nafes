@@ -155,20 +155,22 @@ let busy = false;
 // مرة واحدة: يحفظ أرقام كل من راسل رقم المؤسسة أو راسلته (محادثات فردية فقط) في ملف على الجهاز
 // لا يضيفها لقائمة العملاء ولا يرسل لها شيئًا. لإعادة التشغيل احذف الملف chats_imported.txt
 async function importChats() {
-  const flag = 'chats_imported2.txt';
+  const flag = 'chats_imported3.txt';
   if (fs.existsSync(flag)) return;
   try {
-    await sleep(20000);   // ننتظر شوي عشان تكتمل مزامنة المحادثات بعد الربط
-    const chats = await client.getChats();
+    await sleep(60000);   // ننتظر دقيقة عشان تكتمل مزامنة المحادثات وجهات الاتصال بعد التشغيل
     const seen = new Set(), rows = [];
-    for (const c of chats) {
-      if (c.isGroup || !c.id || c.id.server !== 'c.us') continue;
-      const n = c.id.user; if (!n || n === MY_NUMBER || seen.has(n)) continue; seen.add(n);
-      rows.push(n + '\t' + String(c.name || '').replace(/[\t\r\n]/g, ' ').trim());
-    }
-    fs.writeFileSync('chat_numbers2.txt', rows.join('\r\n'), 'utf8');
+    const add = (id, name, src) => {
+      if (!id || id.server !== 'c.us') return;
+      const n = id.user; if (!n || n === MY_NUMBER || seen.has(n) || !/^\d{9,15}$/.test(n)) return; seen.add(n);
+      rows.push(n + '\t' + String(name || '').replace(/[\t\r\n]/g, ' ').trim() + '\t' + src);
+    };
+    for (const c of await client.getChats()) if (!c.isGroup) add(c.id, c.name, 'محادثة');
+    // جهات الاتصال المحفوظة في جوال المؤسسة ومن عندهم واتساب
+    try { for (const c of await client.getContacts()) if (c.isUser && !c.isGroup && (c.isMyContact || c.isWAContact)) add(c.id, c.name || c.pushname, c.isMyContact ? 'جهة اتصال' : 'واتساب'); } catch (e) { console.log('تعذّر قراءة جهات الاتصال:', e.message); }
+    fs.writeFileSync('chat_numbers3.txt', rows.join('\r\n'), 'utf8');
     fs.writeFileSync(flag, String(rows.length));
-    console.log('تم حفظ', rows.length, 'رقم من محادثات الواتساب في الملف chat_numbers2.txt (لم تُضف للعملاء)');
+    console.log('تم حفظ', rows.length, 'رقم من محادثات وجهات اتصال الواتساب في الملف chat_numbers3.txt (لم تُضف للعملاء)');
   } catch (e) { console.log('تعذّر قراءة المحادثات:', e.message); }
 }
 
