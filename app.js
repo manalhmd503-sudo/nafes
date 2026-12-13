@@ -121,7 +121,9 @@ const render=()=>{
  const q=$("#q").value.trim();
  const list=P.filter(p=>!p.hidden&&(aud==="all"||p.a===aud||(aud==="prim"&&(p.a==="lowp"||p.a==="upp"))||(aud==="fav"&&fav.includes(p.id)))&&(typ==="all"||p.t===typ)&&(!q||qMatch(p,q)));
  const so=$("#sort").value;
- list.sort((a,b)=>(a.ended-b.ended)||(so==="low"?a.p-b.p:so==="high"?b.p-a.p:so==="seats"?a.left-b.left:a.ds-b.ds));
+ // الأقرب موعدًا: الحالية والقادمة أولًا من الأقرب للأبعد، ثم المنتهية من الأحدث للأقدم
+ const dk=p=>num(p.ds)||99999999,ek=p=>num(p.de)||num(p.ds)||0;
+ list.sort((a,b)=>(!!a.ended-!!b.ended)||(so==="low"?a.p-b.p:so==="high"?b.p-a.p:so==="seats"?a.left-b.left:a.ended?ek(b)-ek(a):dk(a)-dk(b))||String(a.n).localeCompare(String(b.n),"ar",{numeric:true}));
  $("#gt").textContent=(aud==="all"?"كل البرامج":aud==="fav"?"المفضلة":"برامج "+A[aud][0])+(typ!=="all"?" · "+T[typ][0]:"");
  const ch=[];if(aud!=="all")ch.push(`<button class="chip" data-a="all">✕ ${aud==="fav"?"المفضلة":A[aud][0]}</button>`);if(typ!=="all")ch.push(`<button class="chip" data-t="${typ}">✕ ${T[typ][0]}</button>`);
  $("#act").innerHTML=`<span class="note" style="margin:0">${list.length} برنامج</span>`+ch.join("");
