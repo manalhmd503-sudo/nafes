@@ -52,6 +52,15 @@ header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px s
 .flogo img{width:100%;height:auto;display:block}
 .search{flex:1;display:flex;align-items:center;gap:6px;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding-inline:12px;max-width:520px;margin-inline:auto}
 .search input{flex:1;border:0;background:none;height:44px;font-size:16px;outline:none}
+.search{position:relative}
+.qs{position:absolute;top:calc(100% + 6px);inset-inline:0;z-index:60;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:6px;max-height:70vh;overflow:auto}
+.qs[hidden]{display:none}
+.qs button{display:flex;align-items:center;gap:10px;width:100%;padding:8px;border:0;background:none;border-radius:10px;text-align:start;font:inherit;color:inherit;cursor:pointer;min-height:52px}
+.qs button:hover,.qs button.on{background:var(--soft)}
+.qs .qi{width:44px;height:44px;border-radius:10px;flex:none;background:var(--soft) center/cover no-repeat}
+.qs .qt{display:flex;flex-direction:column;min-width:0}.qs .qt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qs .qt small{color:var(--mute);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qs .qall{justify-content:center;font-weight:700;color:var(--brand,#0b6b5b);min-height:44px}
+.qs .qno{padding:12px;color:var(--mute);text-align:center;font-size:14px}
 .icons{display:flex;gap:6px;flex:none}
 .ib{position:relative;width:44px;height:44px;border-radius:12px;border:0;background:var(--soft);display:grid;place-items:center}
 .ib svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:1.8}
@@ -367,7 +376,8 @@ td small{display:block;color:var(--mute);font-size:13px}
     </a>
     <label class="search">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-      <input id="q" type="search" placeholder="ابحث عن برنامج…" aria-label="بحث في البرامج">
+      <input id="q" type="search" placeholder="ابحث عن برنامج…" aria-label="بحث في البرامج" autocomplete="off" enterkeyhint="search">
+      <div class="qs" id="qs" role="listbox" hidden></div>
     </label>
     <div class="icons">
       <button class="ib" id="favBtn" aria-label="المفضلة"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><b id="favN">0</b></button>
@@ -487,8 +497,8 @@ td small{display:block;color:var(--mute);font-size:13px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261214a"></script>
-<script src="fb.js?v=20261214a"></script>
-<script src="app.js?v=20261214a"></script>
+<script src="firebase-config.js?v=20261214b"></script>
+<script src="fb.js?v=20261214b"></script>
+<script src="app.js?v=20261214b"></script>
 </body>
 </html>

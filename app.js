@@ -116,7 +116,7 @@ const card=p=>{const end=p.ended,eb=ebLeft(p),pct=eb?p.ebP:0,low=!end&&p.left<=8
  ${end||!p.p?"":`<div class="pr"><b>${sar(eb?ebPrice(p):p.p)}</b>${eb?`<s>${sar(p.p)}</s>`:""}${p.unit?`<small>${p.unit}</small>`:""}</div>${eb?`<div class="ebn">خصم ${p.ebP}% لأول ${p.ebN} طالب · باقي ${eb}</div>`:""}`}
  <button class="btn bl add" data-add="${p.id}" ${full?"disabled":""}>${end?"انتهى البرنامج":full?"مكتمل":"احجز الآن"}</button></div></article>`};
 const nAr=t=>String(t||"").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/[«»"'()،,.\-–]/g," ").replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).toLowerCase().replace(/\s+/g," ").trim();
-const qMatch=(p,q)=>{const hay=nAr([p.n,T[p.t]&&T[p.t][0],A[p.a]&&A[p.a][0],p.age,p.loc,p.d,p.len,p.desc,p.tg].join(" ")),hayNs=hay.replace(/ /g,"");return nAr(q).split(" ").filter(Boolean).every(w=>hay.includes(w)||hayNs.includes(w))};
+const qMatch=(p,q)=>{const hay=nAr([p.n,T[p.t]&&T[p.t][0],A[p.a]&&A[p.a][0],p.a==="girls"?"بنات بنت فتاه نساء واحه":"اولاد ولد طلاب",p.age,p.loc,p.d,p.len,p.desc,p.tg].join(" ")),hayNs=hay.replace(/ /g,"");return nAr(q).split(" ").filter(Boolean).every(w=>hay.includes(w)||hayNs.includes(w))};
 const render=()=>{
  const q=$("#q").value.trim();
  const list=P.filter(p=>!p.hidden&&(aud==="all"||p.a===aud||(aud==="prim"&&(p.a==="lowp"||p.a==="upp"))||(aud==="fav"&&fav.includes(p.id)))&&(typ==="all"||p.t===typ)&&(!q||qMatch(p,q)));
@@ -129,7 +129,17 @@ const render=()=>{
  $("#act").innerHTML=`<span class="note" style="margin:0">${list.length} برنامج</span>`+ch.join("");
  $("#grid").innerHTML=list.length?list.map(card).join(""):`<div class="empty">${P.length?"لا توجد برامج مطابقة حاليًا.":"لا توجد برامج منشورة بعد."}<br><br><button class="btn ln" data-a="all">عرض كل البرامج</button></div>`;
 };
-$("#q").addEventListener("input",()=>{render();if($("#q").value)document.getElementById("programs").scrollIntoView({block:"start"})});
+// اقتراحات البحث تحت الخانة مباشرة، بدون ما ينزل الصفحة
+const qSug=()=>{const box=$("#qs"),q=$("#q").value.trim();if(!box)return;if(!q){box.hidden=true;box.innerHTML="";return}
+ const res=P.filter(p=>!p.hidden&&qMatch(p,q)).sort((a,b)=>(!!a.ended-!!b.ended)||(a.ended?(num(b.de)||num(b.ds))-(num(a.de)||num(a.ds)):(num(a.ds)||99999999)-(num(b.ds)||99999999)));
+ box.innerHTML=res.length?res.slice(0,6).map(p=>`<button type="button" role="option" data-qv="${esc(p.id)}"><span class="qi" style="${p.img?`background-image:url('${esc(p.img)}')`:""}"></span><span class="qt"><b>${esc(p.n)}</b><small>${esc([A[p.a]&&A[p.a][0],p.ended?"انتهى":p.d].filter(Boolean).join(" · "))}</small></span></button>`).join("")+(res.length>1?`<button type="button" class="qall" data-qall="1">عرض كل النتائج (${res.length})</button>`:""):`<div class="qno">ما لقينا برنامج بهذا الاسم</div>`;
+ box.hidden=false;if(innerWidth<720){const r=$(".search").getBoundingClientRect();box.style.cssText=`position:fixed;top:${Math.round(r.bottom+6)}px;left:10px;right:10px`}else box.style.cssText=""};
+$("#q").addEventListener("input",()=>{render();qSug()});
+$("#q").addEventListener("focus",qSug);
+$("#q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#qs").hidden=true;$("#q").blur();document.getElementById("programs").scrollIntoView({block:"start"})}if(e.key==="Escape")$("#qs").hidden=true});
+$("#qs").addEventListener("mousedown",e=>e.preventDefault());
+$("#qs").addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;$("#qs").hidden=true;$("#q").blur();if(t.dataset.qall){document.getElementById("programs").scrollIntoView({block:"start"});return}openP(t.dataset.qv)});
+document.addEventListener("click",e=>{if(!e.target.closest(".search"))$("#qs").hidden=true});addEventListener("scroll",()=>{const b=$("#qs");if(b&&!b.hidden&&innerWidth<720&&document.activeElement!==$("#q"))b.hidden=true},{passive:true});
 $("#sort").onchange=render;
 
 /* ===== booking cart ===== */
