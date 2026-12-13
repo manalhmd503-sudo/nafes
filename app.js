@@ -63,7 +63,7 @@ const todayN=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+
 const clean=p=>({id:esc(p.id),n:esc(p.n),a:A[p.a]?p.a:(LEG[p.a]||"prim"),t:T[p.t]?p.t:"other",age:esc(p.age),d:esc(p.d),ds:num(p.ds),len:esc(p.len),loc:esc(p.loc),p:num(p.p),o:num(p.o),seat:Math.max(1,num(p.seat)),left:Math.max(0,num(p.left)),ebP:Math.min(100,Math.max(0,num(p.ebP))),ebN:Math.max(0,Math.round(num(p.ebN))),tg:esc(p.tg),unit:esc(p.unit),img:/^(posters\/[\w.-]+|https:\/\/[^\s"'<>]+|data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+)$/.test(String(p.img||""))?String(p.img):"",ended:!!p.ended||((num(p.de)||num(p.ds))>0&&(num(p.de)||num(p.ds))<todayN()),de:num(p.de),base:!!p.base,x:esc(p.x),inc:(Array.isArray(p.inc)?p.inc:[]).map(esc),hidden:!!p.hidden});
 const byId=id=>P.find(x=>x.id===String(id));
 const rawById=id=>RAW.find(x=>String(x.id)===String(id));
-const setPrograms=list=>{RAW=list;P=list.map(clean);drawTypes();setStats();checkRate();for(const k in cart)if(!byId(k))delete cart[k];render();softCart();if(isAdmin)drawAdmin()};
+const setPrograms=list=>{RAW=list;P=list.map(clean);drawTypes();setStats();checkRate();try{rateBar()}catch(e){console.warn("rb",e)}for(const k in cart)if(!byId(k))delete cart[k];render();softCart();if(isAdmin)drawAdmin()};
 
 /* ===== illustrations ===== */
 const icon={
@@ -184,6 +184,9 @@ const fillPrev=()=>{const sel=[...document.querySelectorAll("[data-prev]")].filt
  setTimeout(()=>{const pid=(STU[0]&&STU[0].pid)||cartPids()[0];sel.forEach((x,i)=>{const s=STU[i]||(STU[i]={pid,name:"",age:""});const ag=ages(s.pid);s.name=x.name;s.age=ag.includes(x.age)?x.age:""});
   const last=sel[0];if(last.phone&&!String(BK_INFO.ph||"").trim())BK_INFO.ph=String(last.phone).replace(/^966/,"0");if(last.dist&&!String(BK_INFO.dist||"").trim())BK_INFO.dist=last.dist;if(last.school&&!String(BK_INFO.sch||"").trim())BK_INFO.sch=last.school;
   syncCart();drawForm();const m=$("#fmsg");if(m){m.className="msg ok";m.textContent="تمت تعبئة البيانات السابقة، راجعها قبل تأكيد المعلومات"+(STU.some(s=>!s.age)?" (اختر المرحلة العمرية من جديد)":"")}},2500)};
+const sha=async t=>{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")};
+// للمشاركين اللي انضافوا من كشوفات قديمة (بدون حجز من الموقع): الربط برقم الجوال
+const phHash=ph=>sha("ph|"+intl(ph)+"|nafes-v1");
 const stuHash=async(name,phone)=>{const t=nAr(name).replace(/ /g,"")+"|"+intl(phone)+"|nafes-v1";const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")};
 if(OLD_HOST){(async()=>{let h=[];try{const seen=new Set();for(const b of L("nf_mine",[])){for(const st of (b&&b.students)||[]){if(h.length>=5)break;const n=String(st&&st.name||"").trim();if(!n||!b.phone)continue;const k=nk(n)+intl(b.phone);if(seen.has(k))continue;seen.add(k);h.push(await stuHash(n,b.phone))}}}catch(e){}
  const ls={};let size=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/^nf_/.test(k)||k==="nf_mine"||k==="nf_vd")continue;const v=localStorage.getItem(k);if(v&&size+v.length<6000){ls[k]=v;size+=v.length}}}catch(e){}
@@ -305,6 +308,7 @@ const openP=id=>{
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeAll();const t=e.target.closest("button");if(!t)return;
  if(t.dataset.csv){progCsv(t.dataset.csv);return}
  if(t.id==="pmSend"){sendProgMsg(t);return}
+ if(t.id==="rpTog"){if(!live)return;const id=t.dataset.pid,on=SET.rp===id;t.disabled=true;db.doc("settings/main").set({rp:on?"":id},{merge:true}).then(()=>{SET.rp=on?"":id;toast(on?"انشال شريط التقييم":"ظهر شريط التقييم في الصفحة الرئيسية ✓");progSum(id)}).catch(()=>{t.disabled=false;toast("تعذّر الحفظ")});return}
  if(t.id==="pmNo"){const b=$("#pmSend"),n=$("#pmN");if(b){delete b.dataset.arm;b.textContent="إرسال"}if(n){n.className="note";n.textContent="ما انرسلت الرسالة."}t.remove();return}
  if(t.dataset.att){togAtt(t);return}
  if(t.id==="crAdd"){const a=Math.round(num($("#crA").value)*100)/100;if(!(a>0)){toast("اكتب مبلغ الرصيد");return}if(!live)return;t.disabled=true;
@@ -323,7 +327,7 @@ const benAuto=()=>P.filter(p=>p.ended&&!p.base).reduce((s,p)=>s+Math.max(0,num(p
 const benTotal=()=>Math.round(num(SET.ben))+benAuto();
 const rateAll=()=>{let s=0,n=0;for(const k in RT){s+=RT[k].s;n+=RT[k].n}const bn=Math.max(0,Math.round(num(SET.ben)));return n+bn?(num(SET.rate)*bn+s)/(bn+n):num(SET.rate)};
 const setStats=()=>{if(!$("#stBen"))return;const b=benTotal(),r=Math.min(5,rateAll());$("#stBen").textContent="+"+b.toLocaleString("en-US");$("#stRate").textContent=r.toFixed(1);$("#stStars").style.setProperty("--p",(r/5*100)+"%")};
-const setWa=()=>{setStats();if($("#waLink"))$("#waLink").href=waLink(SET.wa,"السلام عليكم، أبغى أستفسر عن برامج نافس للترفيه");$("#waFab").href=waLink(SET.wa,"السلام عليكم، أبغى أستفسر عن برامج نافس للترفيه");$("#waNum").textContent="+"+intl(SET.wa)};
+const setWa=()=>{setStats();try{rateBar()}catch(e){}if($("#waLink"))$("#waLink").href=waLink(SET.wa,"السلام عليكم، أبغى أستفسر عن برامج نافس للترفيه");$("#waFab").href=waLink(SET.wa,"السلام عليكم، أبغى أستفسر عن برامج نافس للترفيه");$("#waNum").textContent="+"+intl(SET.wa)};
 
 /* ===== quote request -> ready WhatsApp message ===== */
 const opts=a=>a.map(x=>`<option>${x}</option>`).join("");
@@ -457,6 +461,7 @@ const progSum=id=>{const r=rawById(id),p=byId(id);if(!r)return;const rows=progRo
  const hl=rows.filter(x=>x.health),vl=rows.filter(x=>x.values);
  $("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="in psum" style="grid-column:1/-1"><h3>ملخص ${esc(r.n)}</h3><p class="note" style="text-align:start;margin:0">${esc(p?p.d:r.d||"")} · المقاعد المتبقية ${left} من ${seat} · التقييم ${RT[id]?`<b class="stz">★</b> <b>${(RT[id].s/RT[id].n).toFixed(1)}</b> من ${RT[id].n} ${RT[id].n===1?"تقييم":"تقييمات"}`:"ما فيه تقييمات للحين"}</p>
  <div class="kpis">${[["الطلاب المسجلين",rows.length],["بانتظار التأكيد",rows.filter(x=>x.status!=="accepted").length],["المؤكدة",rows.filter(x=>x.status==="accepted").length],["الإيرادات",sar(fr.book+fr.inc)],["المصروفات",sar(fr.exp)],["صافي الإيرادات",sar(fr.book+fr.inc-fr.exp)]].map(k=>`<div class="kpi"><span>${k[0]}</span><b>${k[1]}</b></div>`).join("")}</div>
+ ${p&&p.ended?`<div class="panel"><h4>شريط التقييم في الصفحة الرئيسية</h4><p class="note" style="text-align:start;margin:0 0 8px">يطلع لكل زوار الموقع: «شاركت في ${esc(r.n)}؟ قيّم البرنامج». اللي يضغطه يكتب اسمه وجواله، ونربطه بتسجيله ويقيّم.</p><button class="btn ${SET.rp===String(id)?"bl":""}" id="rpTog" data-pid="${esc(id)}" type="button">${SET.rp===String(id)?"إخفاء الشريط":"إظهار الشريط"}</button></div>`:""}
  <div class="panel"><h4>رسالة لأولياء أمور البرنامج</h4>${phonesOf(rows).length?`<textarea id="pmT" rows="4" placeholder="اكتب الرسالة هنا… مثال: نذكّركم إن البرنامج يبدأ بكرة الساعة 4 العصر"></textarea><label class="pmimg" for="pmI">صورة مع الرسالة (اختياري)<input id="pmI" type="file" accept="image/*"></label><div class="imgprev" id="pmP"></div><div class="pm-f"><span class="note" id="pmN" style="margin:0">تنرسل من واتساب المؤسسة إلى ${phonesOf(rows).length} ولي أمر في هذا البرنامج فقط.</span><button class="btn" id="pmSend" data-pid="${esc(id)}">إرسال</button></div>`:`<p class="note" style="text-align:start;margin:0">ما فيه أولياء أمور مسجلين في هذا البرنامج للحين.</p>`}</div>
  <div class="two"><div class="panel"><h4>الأعمار</h4>${bars(ageM)}</div><div class="panel"><h4>الأحياء</h4>${bars(cnt(x=>x.district))}</div></div>
  ${(()=>{const rn=[];const seen=new Set();rows.forEach(x=>{if(x.rnote&&!seen.has(x.ref)){seen.add(x.ref);rn.push(x)}});return rn.length?`<div class="panel"><h4>ملاحظات أولياء الأمور على البرنامج</h4>${rn.map(x=>`<div class="rn">${stars(x.rate)}<p>${esc(x.rnote)}</p><small>ولي أمر ${esc(x.name)} · <span dir="ltr">${esc(x.phone||"")}</span></small></div>`).join("")}</div>`:""})()}
@@ -546,7 +551,7 @@ const drawAdmin=()=>{
  if(tab==="wa"){const B=(SET.bank&&(SET.bank.iban||SET.bank.acc))?SET.bank:DEF_SET.bank;$("#sBkN").value=B.name||"";$("#sBkH").value=B.holder||"";$("#sBkA").value=B.acc||"";$("#sBkI").value=B.iban||"";$("#sWa").value=SET.wa;$("#sAcc").value=SET.accept;$("#sAnn").value=SET.announce;$("#sBen").value=benTotal();$("#sRate").value=num(SET.rate);MSGK.forEach(([k])=>{const el=$("#m_"+k);if(el)el.value=String((SET.msg||{})[k]||"").trim()||DEF_MSG[k]})}
  if(keep==="bq"){const i=$("#bq");i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 };
-const writeSet=async()=>{const s={bank:{name:$("#sBkN").value.trim().slice(0,60),holder:$("#sBkH").value.trim().slice(0,80),acc:$("#sBkA").value.replace(/\s/g,"").slice(0,40),iban:$("#sBkI").value.replace(/\s/g,"").toUpperCase().slice(0,40)},ben:Math.max(0,Math.round(num($("#sBen").value))-benAuto()),rate:Math.min(5,Math.max(0,num($("#sRate").value))),wa:intl($("#sWa").value)||DEF_SET.wa,accept:$("#sAcc").value.slice(0,1000),announce:$("#sAnn").value.slice(0,1000),msg:Object.fromEntries(MSGK.map(([k])=>{const v=($("#m_"+k)&&$("#m_"+k).value||"").trim().slice(0,1500);return[k,v===DEF_MSG[k]?"":v]}))};SET=s;setWa();if(live){try{await db.doc("settings/main").set(s);toast("تم حفظ الإعدادات ✓")}catch(e){toast("تعذّر الحفظ")}}else toast("وضع العرض: لم تُحفظ")};
+const writeSet=async()=>{const s={rp:SET.rp||"",bank:{name:$("#sBkN").value.trim().slice(0,60),holder:$("#sBkH").value.trim().slice(0,80),acc:$("#sBkA").value.replace(/\s/g,"").slice(0,40),iban:$("#sBkI").value.replace(/\s/g,"").toUpperCase().slice(0,40)},ben:Math.max(0,Math.round(num($("#sBen").value))-benAuto()),rate:Math.min(5,Math.max(0,num($("#sRate").value))),wa:intl($("#sWa").value)||DEF_SET.wa,accept:$("#sAcc").value.slice(0,1000),announce:$("#sAnn").value.slice(0,1000),msg:Object.fromEntries(MSGK.map(([k])=>{const v=($("#m_"+k)&&$("#m_"+k).value||"").trim().slice(0,1500);return[k,v===DEF_MSG[k]?"":v]}))};SET=s;setWa();if(live){try{await db.doc("settings/main").set(s);toast("تم حفظ الإعدادات ✓")}catch(e){toast("تعذّر الحفظ")}}else toast("وضع العرض: لم تُحفظ")};
 const setStatus=async(doc,i,st)=>{
  const items=(BK[doc]||[]).map(x=>({...x})),it=items[i];if(!it)return;
  const was=it.status||"new";if(was===st)return;it.status=st;
@@ -725,9 +730,9 @@ const checkHash=()=>{const h=decodeURIComponent(location.hash||"");const m=/^#(p
  if(q.k==="pay")openPay(q.v);else openRateLink(q.v)};
 const mbox=html=>{closeAll();$("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="in" style="grid-column:1/-1">${html}</div>`;$("#modal").classList.add("on");$("#ov").classList.add("on");$("#mx").onclick=closeAll};
 // إذا فتح الرابط من جهاز ثاني: يكتب اسم الطالب الثلاثي وجواله ونربطه بحسابه
-const askLink=(title,retry)=>{mbox(`<h3>${title}</h3><p style="margin:0">عشان نوصل لحجزكم، اكتبوا اسم الطالب الثلاثي ورقم جوال ولي الأمر اللي سجلتوا فيه.</p><form class="fm" onsubmit="return false"><label for="lkN">اسم الطالب الثلاثي<input id="lkN" autocomplete="off"></label><label for="lkP">رقم ولي الأمر<input id="lkP" inputmode="tel" dir="ltr" style="text-align:right" placeholder="05xxxxxxxx"></label><div class="msg no" id="lkM"></div><button class="btn bl" id="lkB" type="button">متابعة</button></form>`);
- $("#lkB").onclick=async()=>{const b=$("#lkB"),n=$("#lkN").value.trim(),ph=$("#lkP").value;if(n.split(/\s+/).length<3||!/^\d{10,15}$/.test(intl(ph))){$("#lkM").textContent="اكتب الاسم الثلاثي ورقم الجوال صح";return}
-  b.disabled=true;try{const o=await NAFES_FB.linkByHash(await stuHash(n,ph));if(!o){b.disabled=false;$("#lkM").textContent="ما لقينا حجز بهذا الاسم والرقم. تأكد منها أو تواصل معنا على واتساب.";return}
+const askLink=(title,retry)=>{mbox(`<h3>${title}</h3><p style="margin:0">عشان نوصل لتسجيلكم، اكتبوا اسم المشارك ورقم الجوال اللي سجلتوا فيه.</p><form class="fm" onsubmit="return false"><label for="lkN">اسم المشارك<input id="lkN" autocomplete="off"></label><label for="lkP">رقم الجوال<input id="lkP" inputmode="tel" dir="ltr" style="text-align:right" placeholder="05xxxxxxxx"></label><div class="msg no" id="lkM"></div><button class="btn bl" id="lkB" type="button">متابعة</button></form>`);
+ $("#lkB").onclick=async()=>{const b=$("#lkB"),n=$("#lkN").value.trim(),ph=$("#lkP").value;if(n.split(/\s+/).length<2||!/^\d{10,15}$/.test(intl(ph))){$("#lkM").textContent="اكتب الاسم ورقم الجوال صح";return}
+  b.disabled=true;try{const o=(await NAFES_FB.linkByHash(await stuHash(n,ph)))||(await NAFES_FB.linkByHash(await phHash(ph)));if(!o){b.disabled=false;$("#lkM").textContent="ما لقينا تسجيل بهذا الاسم والرقم. تأكد منها أو تواصل معنا على واتساب.";return}
    uid=o;MYR=RRAW[o]||{};subCred();const s=await db.doc("bookings/"+o).get();mine=s.exists&&Array.isArray(s.data().items)?s.data().items:[];subMine();retry()}catch(e){b.disabled=false;$("#lkM").textContent="تعذّر الربط، حاول مرة ثانية."}}};
 const openPay=ref=>{const b=mine.find(x=>x.ref===ref);if(!b)return askLink("إرفاق إيصال التحويل",()=>openPay(ref));
  if(b.unpaid||b.status==="rejected")return mbox(`<h3>الحجز <span dir="ltr">${esc(ref)}</span></h3><p class="msg no">${b.unpaid?"أُلغي هذا الحجز لعدم تحويل الرسوم.":"هذا الحجز ملغي."} إذا تبون تسجلون من جديد تقدرون من الموقع، أو تواصلوا معنا.</p><a class="btn wa-b" target="_blank" rel="noopener" href="${esc(waLink(SET.wa,"السلام عليكم، بخصوص الحجز رقم "+ref))}">تواصل معنا على واتساب</a>`);
@@ -744,6 +749,11 @@ const openPay=ref=>{const b=mine.find(x=>x.ref===ref);if(!b)return askLink("إر
    const cur=await db.doc("bookings/"+uid).get(),items=(cur.exists&&Array.isArray(cur.data().items)?cur.data().items:mine).map(x=>x.ref===ref?{...x,receipt:true,rcAt:Date.now()}:x);await db.doc("bookings/"+uid).set({items});mine=items;
    mbox(`<h3 style="color:var(--mint)">وصلنا الإيصال ✓</h3><p>شكرًا لكم، بنراجع التحويل ونأكد الحجز <b dir="ltr">${esc(ref)}</b>.</p>`)}
   catch(e){btn.disabled=false;btn.textContent="إرسال الإيصال";$("#rcM").textContent=e&&e.msg?e.msg:"تعذّر رفع الإيصال، حاول مرة ثانية."}}};
+const rateBar=()=>{const el=$("#rateBar");if(!el)return;if(isAdmin){el.hidden=true;return}const lim=+String(rKey(Date.now()-90*864e5));
+ const p=SET.rp?P.find(x=>x.id===SET.rp&&x.ended&&!x.hidden):null;void lim;
+ if(!p||MYR[p.id]||L("nf_rbx","")===p.id){el.hidden=true;return}
+ el.innerHTML=`<span>★ شاركت في «${p.n}»؟ يهمنا رأيك</span><button class="btn bl" type="button" data-rb="${esc(p.id)}">قيّم البرنامج</button><button class="x" type="button" aria-label="إخفاء" data-rbx="${esc(p.id)}">✕</button>`;el.hidden=false};
+document.addEventListener("click",e=>{const t=e.target.closest("[data-rb],[data-rbx]");if(!t)return;if(t.dataset.rbx){S("nf_rbx",t.dataset.rbx);$("#rateBar").hidden=true;return}openRateLink(t.dataset.rb)});
 const openRateLink=pid=>{const p=byId(pid);if(!p)return;const mineHas=mine.some(b=>b.status!=="rejected"&&(b.lines||[]).some(l=>String(l.pid)===String(pid)));
  if(!mineHas)return askLink("تقييم "+p.n,()=>openRateLink(pid));
  if(MYR[p.id])return mbox(`<h3>شكرًا لكم 🌟</h3><p>قيّمتوا برنامج ${p.n} من قبل، نقدّر رأيكم.</p>`);openRate(p)};
@@ -909,7 +919,7 @@ setPrograms([]);$("#loadNote").textContent="جارٍ تحميل البرامج�
  db.collection("programs").onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(slow);$("#loadNote").textContent=""}setPrograms(s.docs.map(x=>({...x.data(),id:x.id})))},()=>{clearTimeout(slow)});
  db.doc("settings/types").onSnapshot(s=>{applyTypes(s.exists&&Array.isArray(s.data().list)?s.data().list:[]);setPrograms(RAW)},()=>{});
  db.doc("settings/codes").onSnapshot(s=>{CODES=s.exists&&Array.isArray(s.data().list)?s.data().list.map(cleanCode).filter(c=>c.code):[];softCart();if(isAdmin&&tab==="codes")drawAdmin()},()=>{});
- db.collection("ratings").onSnapshot(s=>{RT={};RRAW={};s.docs.forEach(x=>{const r=x.data().r||{};RRAW[x.id]=r;for(const k in r){const v=Math.round(num(r[k]&&r[k].s));if(v<1||v>5)continue;RT[k]=RT[k]||{s:0,n:0};RT[k].s+=v;RT[k].n++}if(x.id===uid){MYR=r;myrLoaded=true}});if(uid)myrLoaded=true;setStats();render();checkRate();if(isAdmin&&tab==="programs")drawAdmin()},()=>{});
+ db.collection("ratings").onSnapshot(s=>{RT={};RRAW={};s.docs.forEach(x=>{const r=x.data().r||{};RRAW[x.id]=r;for(const k in r){const v=Math.round(num(r[k]&&r[k].s));if(v<1||v>5)continue;RT[k]=RT[k]||{s:0,n:0};RT[k].s+=v;RT[k].n++}if(x.id===uid){MYR=r;myrLoaded=true}});if(uid)myrLoaded=true;try{rateBar()}catch(e){console.warn("rb",e)};setStats();render();checkRate();if(isAdmin&&tab==="programs")drawAdmin()},()=>{});
  db.doc("settings/main").onSnapshot(s=>{if(s.exists){SET={...DEF_SET,...s.data()};setWa();if(isAdmin&&tab!=="wa")drawAdmin()}},()=>{});
  subMine();subCred();trackVisit();
  try{const mv=JSON.parse(sessionStorage.getItem("nf_mvh")||"[]");if(mv.length&&!isAdmin&&window.NAFES_FB&&NAFES_FB.linkByHash){sessionStorage.removeItem("nf_mvh");(async()=>{for(const h of mv){try{const o=await NAFES_FB.linkByHash(h);if(o){switchUid(o);break}}catch(e){}}})()}}catch(e){}

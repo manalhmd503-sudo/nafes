@@ -385,7 +385,7 @@ function autoJobs() {
       if (doc.id === 'demo') return;
       const items = doc.data.items || [], cancels = [], incs = {};
       items.forEach(it => {
-        if (!it || it.sample || !it.ref) return;
+        if (!it || it.sample || it.imported || !it.ref) return;   // المستوردين من كشوفات قديمة ما توصلهم رسائل
         const st = it.status || 'new';
         // 1) التحويل خلال 24 ساعة، وإلا تنبيه، ثم إلغاء تلقائي
         if (st === 'new' && Number(it.due) > 0 && it.receipt !== true && it.paid !== 'credit') {

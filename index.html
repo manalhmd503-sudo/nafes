@@ -240,6 +240,7 @@ body:has(.drawer.on),body:has(.modal.on){overflow:hidden}
 .mine{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
 .mine small{display:block;color:var(--mute)}
 .au .soon{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:999px;background:var(--c);color:#fff;font-style:normal;font-size:12px;font-weight:700;width:max-content}
+.ratebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 0;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,#f7931e 12%,transparent);border:1px solid color-mix(in srgb,#f7931e 35%,transparent);font-weight:700}.ratebar[hidden]{display:none}.ratebar span{flex:1 1 180px}.ratebar .btn{min-height:40px;padding:6px 16px}.ratebar .x{position:static;background:none;border:0;font-size:16px;cursor:pointer;color:inherit}
 .due{display:block;color:#c0392b!important;font-size:12.5px;font-weight:500;margin-top:2px}
 .mine .mini{margin-top:6px;display:inline-block}
 .due-box{margin-top:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#f7931e 12%,transparent);border:1px solid color-mix(in srgb,#f7931e 35%,transparent);font-size:14px;line-height:1.7;text-align:start}
@@ -389,6 +390,7 @@ td small{display:block;color:var(--mute);font-size:13px}
     <div class="slide s1"><div class="tx"><h2>نبني قيم ونصنع أثر</h2><p>في كل برنامج نجمع المتعة مع القيم والمهارات، ونشوف الأثر في ابتسامة كل مشارك.</p><a class="btn" href="#programs">استعرض البرامج</a></div><img class="sp" src="photo-smile.webp" alt="مشارك يضحك خلال نشاط من نافس للترفيه"></div>
   </div>
   <div class="dots" id="dots"></div>
+  <div class="ratebar" id="rateBar" hidden></div>
   <div class="stats">
     <div class="stt s-a"><svg class="si" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-6 6.5-6s5.9 2.4 6.5 6"/><circle cx="17" cy="9" r="2.8"/><path d="M16 14.2c2.9.2 4.9 2.3 5.5 5.8"/></svg><div><b id="stBen">+325</b><span>مستفيد من برامجنا</span></div></div>
     <div class="stt s-b"><svg class="si" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg><div><b id="stRate">4.9</b><span class="stars" id="stStars" style="--p:98%" aria-label="التقييم من 5"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg></i><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg></i></span><span>متوسط التقييم</span></div></div>
@@ -485,8 +487,8 @@ td small{display:block;color:var(--mute);font-size:13px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261213i"></script>
-<script src="fb.js?v=20261213i"></script>
-<script src="app.js?v=20261213i"></script>
+<script src="firebase-config.js?v=20261213k"></script>
+<script src="fb.js?v=20261213k"></script>
+<script src="app.js?v=20261213k"></script>
 </body>
 </html>
