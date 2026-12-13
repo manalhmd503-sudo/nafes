@@ -710,7 +710,7 @@ $("#admin").addEventListener("change",e=>{const id=e.target.id;if(id==="bs"){bs=
 const checkRate=()=>{
  if(HASHQ||!live||!uid||!myrLoaded||!mineLoaded||document.body.classList.contains("adm")||$("#modal").classList.contains("on")||$("#drawer").classList.contains("on"))return;
  const seen=new Set();
- for(const b of mine){if(b.status!=="accepted")continue;for(const l of b.lines||[]){const p=byId(l.pid);if(!p||!p.ended||MYR[p.id]||rateSkip.includes(p.id)||seen.has(p.id))continue;seen.add(p.id);return openRate(p)}}
+ for(const b of mine){if(b.status!=="accepted"||b.imported)continue;for(const l of b.lines||[]){const p=byId(l.pid);if(!p||!p.ended||MYR[p.id]||rateSkip.includes(p.id)||seen.has(p.id))continue;seen.add(p.id);return openRate(p)}}
 };
 const openRate=p=>{
  let s=0;
