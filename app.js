@@ -634,7 +634,7 @@ const progForm=id=>{
  <label for="funit">وحدة السعر (اختياري)<input id="funit" placeholder="للفرد"></label>
  <label class="full" for="fx">الوصف<textarea id="fx" rows="3"></textarea></label>
  <label class="full" for="finc">يشمل البرنامج (كل بند في سطر)<textarea id="finc" rows="3"></textarea></label>
- <label class="full" for="fimgf">صورة الإعلان (اختياري)<input id="fimgf" type="file" accept="image/*"></label>
+ <label class="full" for="fimgf">صورة الإعلان (اختياري · المقاس المناسب 1080×1920)<input id="fimgf" type="file" accept="image/*"></label>
  <div class="full imgprev" id="imgPrev"></div>
  <label class="ck full"><input type="checkbox" id="fend"> برنامج منتهٍ (يظهر كسابقة أعمال بدون حجز)</label>
  <label class="ck full"><input type="checkbox" id="fh"> إخفاء البرنامج من الموقع</label>
