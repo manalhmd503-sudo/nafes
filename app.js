@@ -407,7 +407,7 @@ $("#quoteBtn").onclick=openQuote;
 /* ===== زيارات الموقع ===== */
 let STATS={},CREDS={};
 const rKey=ms=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh"}).format(new Date(ms)).replace(/-/g,"");
-const trackVisit=()=>{try{if(isAdmin||!live||!window.firebase||sessionStorage.getItem("nf_v"))return;sessionStorage.setItem("nf_v","1");const k=rKey(Date.now()),nu=L("nf_vd","")!==k;S("nf_vd",k);const inc=firebase.firestore.FieldValue.increment;db.doc("stats/"+k).set({v:inc(1),u:inc(nu?1:0)},{merge:true}).catch(()=>{})}catch(e){}};
+const trackVisit=()=>{try{if(isAdmin||!live||!window.firebase||sessionStorage.getItem("nf_v"))return;sessionStorage.setItem("nf_v","1");const k=rKey(Date.now()),nu=L("nf_vd","")!==k;S("nf_vd",k);const inc=firebase.firestore.FieldValue.increment;db.doc("stats/"+k).set({v:inc(1),u:inc(nu?1:0)},{merge:true}).catch(e=>console.warn("visit",e))}catch(e){}};
 const visitsHtml=()=>{const days=[...Array(14)].map((_,i)=>rKey(Date.now()-(13-i)*864e5)),v=k=>num(STATS[k]&&STATS[k].v),u=k=>num(STATS[k]&&STATS[k].u),t=rKey(Date.now());
  const d30=[...Array(30)].map((_,i)=>rKey(Date.now()-i*864e5)),u30=d30.reduce((a,k)=>a+u(k),0),b30=allB().filter(b=>!b.sample&&num(b.at)>Date.now()-30*864e5).length,mx=Math.max(1,...days.map(v));
  return `<div class="panel"><h3>زيارات الموقع</h3><div class="kpis">${[["زيارات اليوم",v(t)],["زوار اليوم",u(t)],["زوار آخر 30 يوم",u30],["نسبة الحجز من الزوار",u30?Math.round(b30/u30*1000)/10+"%":"—"]].map(([l,x])=>`<div class="kpi"><span>${l}</span><b>${x}</b></div>`).join("")}</div>
@@ -937,7 +937,7 @@ setPrograms([]);$("#loadNote").textContent="جارٍ تحميل البرامج�
  db.doc("settings/main").onSnapshot(s=>{if(s.exists){SET={...DEF_SET,...s.data()};setWa();if(isAdmin&&tab!=="wa")drawAdmin()}},()=>{});
  subMine();subCred();trackVisit();
  try{const mv=JSON.parse(sessionStorage.getItem("nf_mvh")||"[]");if(mv.length&&!isAdmin&&window.NAFES_FB&&NAFES_FB.linkByHash){sessionStorage.removeItem("nf_mvh");(async()=>{for(const h of mv){try{const o=await NAFES_FB.linkByHash(h);if(o){switchUid(o);break}}catch(e){}}})()}}catch(e){}
- if(isAdmin){db.collection("credit").onSnapshot(s=>{CREDS={};s.docs.forEach(x=>{CREDS[x.id]=x.data()||{}})},()=>{});db.collection("stats").orderBy(firebase.firestore.FieldPath.documentId(),"desc").limit(60).onSnapshot(s=>{STATS={};s.docs.forEach(x=>{STATS[x.id]=x.data()||{}});if(tab==="overview"&&!$("#modal").classList.contains("on"))drawAdmin()},()=>{})}
+ if(isAdmin){db.collection("credit").onSnapshot(s=>{CREDS={};s.docs.forEach(x=>{CREDS[x.id]=x.data()||{}})},()=>{});db.collection("stats").where(firebase.firestore.FieldPath.documentId(),">=",rKey(Date.now()-60*864e5)).onSnapshot(s=>{STATS={};s.docs.forEach(x=>{STATS[x.id]=x.data()||{}});if(tab==="overview"&&!$("#modal").classList.contains("on"))drawAdmin()},e=>console.warn("stats",e))}
  if(isAdmin){db.collection("finance").onSnapshot(s=>{FIN=s.docs.map(x=>({...x.data(),id:x.id}));if(tab==="fin"&&!$("#modal").classList.contains("on"))drawAdmin()},()=>{});try{ASSETS=await c.use("assets")}catch(e){}try{DL=await c.use("downloads")}catch(e){}}
  if(isAdmin)db.collection("bookings").onSnapshot(s=>{BK={};s.docs.forEach(x=>{BK[x.id]=x.data().items||[]});drawAdmin()},()=>{});
  drawAdmin();
