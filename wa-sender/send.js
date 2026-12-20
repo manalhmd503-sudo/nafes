@@ -38,12 +38,12 @@ const pending = async () => { const r = await fetch(HOOK + '?key=' + encodeURICo
 const mark = (ref, status) => fetch(HOOK, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'mark', key: KEY, ref, status }) }).catch(() => {});
 
 // نستخدم Chrome أو Edge المثبّت على الجهاز بدل تنزيل متصفح جديد
-const BROWSERS = [process.env.CHROME_PATH, 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe', process.env.LOCALAPPDATA + '\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'];
+const BROWSERS = [env.CHROME_PATH, process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe', process.env.LOCALAPPDATA + '\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'];
 const exe = BROWSERS.find(x => x && fs.existsSync(x));
 if (!exe) { console.error('ما لقيت Chrome أو Edge على الجهاز'); process.exit(1); }
 console.log('المتصفح:', exe);
 // جلسة جديدة (nafes2): الجلسة القديمة علقت وما توصل لمرحلة «جاهز»، فيطلب مسح الباركود مرة وحدة
-const client = new Client({ authStrategy: new LocalAuth({ clientId: 'nafes2' }), puppeteer: { headless: true, executablePath: exe, args: ['--no-sandbox'] } });
+const client = new Client({ authStrategy: new LocalAuth({ clientId: 'nafes2' }), puppeteer: { headless: true, executablePath: exe, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'] } });
 client.on('loading_screen', (p) => console.log('جاري تحميل واتساب', p + '%'));
 client.on('authenticated', () => console.log('تم الدخول، ننتظر الجاهزية…'));
 client.on('auth_failure', (m) => console.log('فشل الدخول:', m));
@@ -156,7 +156,7 @@ let busy = false;
 // لا يضيفها لقائمة العملاء ولا يرسل لها شيئًا. لإعادة التشغيل احذف الملف chats_imported.txt
 async function importChats() {
   const flag = 'chats_imported3.txt';
-  if (fs.existsSync(flag)) return;
+  if (env.IMPORT_CHATS !== '1' || fs.existsSync(flag)) return;   // معطّل افتراضيًا (خاصة على السيرفر)
   try {
     await sleep(60000);   // ننتظر دقيقة عشان تكتمل مزامنة المحادثات وجهات الاتصال بعد التشغيل
     const seen = new Set(), rows = [];
