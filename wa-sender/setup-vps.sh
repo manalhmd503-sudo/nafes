@@ -1,46 +1,49 @@
 #!/usr/bin/env bash
-# تجهيز برنامج إرسال واتساب نافس على سيرفر Ubuntu (Hostinger VPS)
-# التشغيل:  bash <(curl -fsSL https://raw.githubusercontent.com/manalhmd503-sudo/nafes/main/wa-sender/setup-vps.sh)
-set -e
+# تجهيز برنامج إرسال واتساب نافس على سيرفر Ubuntu مشترك مع مواقع ثانية.
+# ما يحدّث الحزم الموجودة، وما يعيد تشغيل أي خدمة، ويشتغل بمستخدم معزول اسمه nafeswa.
+set -euo pipefail
 DIR=/opt/nafes-wa
 RAW=https://raw.githubusercontent.com/manalhmd503-sudo/nafes/main/wa-sender
-SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 NEEDRESTART_MODE=l
+[ "$(id -u)" -eq 0 ] || { echo "شغّله بمستخدم root"; exit 1; }
+command -v node >/dev/null && [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 18 ] || { echo "يحتاج Node.js 18 أو أحدث"; exit 1; }
 
-echo "== 1/5 تحديث النظام وتنزيل المتطلبات"
-$SUDO apt-get update -y
-$SUDO apt-get install -y curl ca-certificates gnupg wget fonts-noto-core
-
-echo "== 2/5 Node.js 20"
-if ! command -v node >/dev/null || [ "$(node -v | cut -c2- | cut -d. -f1)" -lt 18 ]; then
-  curl -fsSL https://deb.nodesource.com/setup_20.x | $SUDO -E bash -
-  $SUDO apt-get install -y nodejs
-fi
-
-echo "== 3/5 Google Chrome"
+echo "== 1/4 Chrome"
 if ! command -v google-chrome >/dev/null; then
-  wget -q -O /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
-  $SUDO apt-get install -y /tmp/chrome.deb
-  rm -f /tmp/chrome.deb
+  T=$(mktemp -d); chmod 755 "$T"
+  curl -fsSL https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o "$T/chrome.deb"
+  apt-get update -qq
+  apt-get install -y -qq --no-upgrade --no-install-recommends "$T/chrome.deb" fonts-noto-core
+  rm -rf "$T"
 fi
 
-echo "== 4/5 ملفات البرنامج"
-$SUDO mkdir -p "$DIR" && $SUDO chown "$(id -u):$(id -g)" "$DIR" && cd "$DIR"
+echo "== 2/4 user + files"
+id nafeswa >/dev/null 2>&1 || useradd --system --home-dir "$DIR" --shell /usr/sbin/nologin nafeswa
+mkdir -p "$DIR"; cd "$DIR"
 curl -fsSL "$RAW/send.js" -o send.js
 curl -fsSL "$RAW/package.json" -o package.json
-npm install --omit=dev --no-audit --no-fund
-$SUDO npm install -g pm2 >/dev/null
+chown -R nafeswa:nafeswa "$DIR"; chmod 700 "$DIR"
 
-if [ ! -f config.txt ]; then
-  echo
-  read -rp "الصق رابط السكربت (ينتهي بـ /exec): " HOOK
-  read -rsp "اكتب مفتاح الإرسال SENDER_KEY (ما يظهر وأنت تكتب): " KEY; echo
-  printf 'HOOK_URL=%s\nSENDER_KEY=%s\nCHROME_PATH=/usr/bin/google-chrome\n' "$HOOK" "$KEY" > config.txt
-  chmod 600 config.txt
-fi
+echo "== 3/4 npm"
+runuser -u nafeswa -- env HOME="$DIR" PUPPETEER_SKIP_DOWNLOAD=1 PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=1 npm install --omit=dev --no-audit --no-fund --loglevel=error
 
-echo "== 5/5 جاهز"
-echo
-echo "الخطوة الجاية: شغّل الأمر التالي وامسح الباركود من واتساب (الأجهزة المرتبطة):"
-echo "   cd $DIR && node send.js"
-echo "إذا طلع «جاهز» اضغط Ctrl+C، وبعدها شغّله دايم بالأمر:"
-echo "   cd $DIR && pm2 start send.js --name nafes-wa && pm2 save && pm2 startup"
+echo "== 4/4 service (not started)"
+cat > /etc/systemd/system/nafes-wa.service <<UNIT
+[Unit]
+Description=Nafes WhatsApp sender
+After=network-online.target
+Wants=network-online.target
+[Service]
+User=nafeswa
+WorkingDirectory=$DIR
+Environment=HOME=$DIR
+ExecStart=$(command -v node) send.js
+Restart=always
+RestartSec=20
+MemoryMax=2G
+NoNewPrivileges=true
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+echo "INSTALL-OK"
