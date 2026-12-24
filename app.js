@@ -60,7 +60,9 @@ const credFor=(amount)=>{const g=CRED&&CRED.g;if(!g||!g.length||amount<=0)return
  for(const k of keys){const n=STU.filter(s=>nk(s.name)===k).length,b=Math.min(credBal(g,mine,k),share*n,amount-used);if(b>0){cr[k]=Math.round(b*100)/100;used+=cr[k]}}return{used:Math.round(used*100)/100,cr}};
 const dueTxt=ms=>{const d=new Date(ms);return new Intl.DateTimeFormat("ar-SA-u-nu-latn",{weekday:"long",hour:"numeric",minute:"2-digit",timeZone:"Asia/Riyadh"}).format(d)};
 const todayN=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
-const clean=p=>({id:esc(p.id),n:esc(p.n),a:A[p.a]?p.a:(LEG[p.a]||"prim"),t:T[p.t]?p.t:"other",age:esc(p.age),d:esc(p.d),ds:num(p.ds),len:esc(p.len),loc:esc(p.loc),p:num(p.p),o:num(p.o),seat:Math.max(1,num(p.seat)),left:Math.max(0,num(p.left)),ebP:Math.min(100,Math.max(0,num(p.ebP))),ebN:Math.max(0,Math.round(num(p.ebN))),ebA:num(p.ebA)>0&&num(p.ebA)<num(p.p)?num(p.ebA):0,tg:esc(p.tg),unit:esc(p.unit),img:/^(posters\/[\w.-]+|https:\/\/[^\s"'<>]+|data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+)$/.test(String(p.img||""))?String(p.img):"",ended:!!p.ended||((num(p.de)||num(p.ds))>0&&(num(p.de)||num(p.ds))<todayN()),de:num(p.de),base:!!p.base,x:esc(p.x),inc:(Array.isArray(p.inc)?p.inc:[]).map(esc),hidden:!!p.hidden});
+/* مسارات لها أعمار خاصة بها مهما كانت فئة البرنامج */
+const TAGE={alam:[4,12]},tAge=t=>TAGE[t]?TAGE[t].join(" – "):"";
+const clean=p=>({id:esc(p.id),n:esc(p.n),a:A[p.a]?p.a:(LEG[p.a]||"prim"),t:T[p.t]?p.t:"other",age:tAge(p.t)||esc(p.age),d:esc(p.d),ds:num(p.ds),len:esc(p.len),loc:esc(p.loc),p:num(p.p),o:num(p.o),seat:Math.max(1,num(p.seat)),left:Math.max(0,num(p.left)),ebP:Math.min(100,Math.max(0,num(p.ebP))),ebN:Math.max(0,Math.round(num(p.ebN))),ebA:num(p.ebA)>0&&num(p.ebA)<num(p.p)?num(p.ebA):0,tg:esc(p.tg),unit:esc(p.unit),img:/^(posters\/[\w.-]+|https:\/\/[^\s"'<>]+|data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+)$/.test(String(p.img||""))?String(p.img):"",ended:!!p.ended||((num(p.de)||num(p.ds))>0&&(num(p.de)||num(p.ds))<todayN()),de:num(p.de),base:!!p.base,x:esc(p.x),inc:(Array.isArray(p.inc)?p.inc:[]).map(esc),hidden:!!p.hidden});
 const byId=id=>P.find(x=>x.id===String(id));
 const rawById=id=>RAW.find(x=>String(x.id)===String(id));
 const setPrograms=list=>{RAW=list;P=list.map(clean);drawTypes();setStats();checkRate();try{rateBar()}catch(e){console.warn("rb",e)}for(const k in cart)if(!byId(k))delete cart[k];render();softCart();if(isAdmin)drawAdmin()};
@@ -113,7 +115,7 @@ const ebNote=(p,suf)=>{if(!ebOn(p))return"";const l=ebLeft(p),t=p.ebA>0?`خصم 
 const card=p=>{const end=p.ended,eb=ebLeft(p),low=!end&&p.left<=8,w=A[p.a],full=end||p.left<=0;return `<article class="pc">
  <button class="pi" data-v="${p.id}" aria-label="تفاصيل ${p.n}">${p.img?`<span class="pbg" style="background-image:url('${esc(p.img)}')"></span><img class="pimg" src="${esc(p.img)}" alt="" loading="lazy">`:art(p.t)}${end?`<span class="tag e">انتهى</span>`:full?`<span class="tag">مكتمل</span>`:ebOn(p)?`<span class="tag${eb?"":" gone"}">${ebName(p)}</span>`:p.tg&&!/خصم|%|٪/.test(p.tg)?`<span class="tag n">${p.tg}</span>`:""}</button>
  <button class="fav ${fav.includes(p.id)?"on":""}" data-f="${p.id}" aria-label="أضف للمفضلة"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
- <div class="pb"><span class="who" style="background:${w[2]};color:${w[3]}">${w[0]} · ${p.age.replace(/ – /,"–")}${/\d/.test(p.age)?" سنة":""}</span><h3>${p.n}</h3>
+ <div class="pb"><span class="who" style="background:${w[2]};color:${w[3]}">${TAGE[p.t]?"":w[0]+" · "}${p.age.replace(/ – /,"–")}${/\d/.test(p.age)?" سنة":""}</span><h3>${p.n}</h3>
  <div class="meta"><span>${p.d}</span><span>${p.len}</span><span>${p.loc}</span></div>${RT[p.id]?`<div class="rt"><span>★</span> ${(RT[p.id].s/RT[p.id].n).toFixed(1)} <small>(${RT[p.id].n} تقييم)</small></div>`:""}
  ${end?`<div class="seat">برنامج سابق أقمناه</div>`:`<div class="seat ${low?"low":""}">${full?"اكتملت المقاعد":low?"باقي "+p.left+" مقاعد فقط":"متبقي "+p.left+" من "+p.seat+" مقعد"}<div class="meter" title="المحجوز ${p.seat-p.left} من ${p.seat}"><i style="width:${Math.max(0,Math.min(100,(p.seat-p.left)/p.seat*100))}%"></i></div></div>`}
  ${end||!p.p?"":`<div class="pr"><b>${sar(eb?ebPrice(p):p.p)}</b>${eb?`<s>${sar(p.p)}</s>`:""}${p.unit?`<small>${p.unit}</small>`:""}</div>${full?"":ebNote(p)}`}
@@ -135,7 +137,7 @@ const render=()=>{
 // اقتراحات البحث تحت الخانة مباشرة، بدون ما ينزل الصفحة
 const qSug=()=>{const box=$("#qs"),q=$("#q").value.trim();if(!box)return;if(!q){box.hidden=true;box.innerHTML="";return}
  const res=P.filter(p=>!p.hidden&&qMatch(p,q)).sort((a,b)=>(!!a.ended-!!b.ended)||(a.ended?(num(b.de)||num(b.ds))-(num(a.de)||num(a.ds)):(num(a.ds)||99999999)-(num(b.ds)||99999999)));
- box.innerHTML=res.length?res.slice(0,6).map(p=>`<button type="button" role="option" data-qv="${esc(p.id)}"><span class="qi" style="${p.img?`background-image:url('${esc(p.img)}')`:""}"></span><span class="qt"><b>${esc(p.n)}</b><small>${esc([A[p.a]&&A[p.a][0],p.ended?"انتهى":p.d].filter(Boolean).join(" · "))}</small></span></button>`).join("")+(res.length>1?`<button type="button" class="qall" data-qall="1">عرض كل النتائج (${res.length})</button>`:""):`<div class="qno">ما لقينا برنامج بهذا الاسم</div>`;
+ box.innerHTML=res.length?res.slice(0,6).map(p=>`<button type="button" role="option" data-qv="${esc(p.id)}"><span class="qi" style="${p.img?`background-image:url('${esc(p.img)}')`:""}"></span><span class="qt"><b>${esc(p.n)}</b><small>${esc([TAGE[p.t]?p.age+" سنة":A[p.a]&&A[p.a][0],p.ended?"انتهى":p.d].filter(Boolean).join(" · "))}</small></span></button>`).join("")+(res.length>1?`<button type="button" class="qall" data-qall="1">عرض كل النتائج (${res.length})</button>`:""):`<div class="qno">ما لقينا برنامج بهذا الاسم</div>`;
  box.hidden=false;if(innerWidth<720){const r=$(".search").getBoundingClientRect();box.style.cssText=`position:fixed;top:${Math.round(r.bottom+6)}px;left:10px;right:10px`}else box.style.cssText=""};
 $("#q").addEventListener("input",()=>{render();qSug()});
 $("#q").addEventListener("focus",qSug);
@@ -308,7 +310,7 @@ $("#grid").addEventListener("click",e=>{
 });
 const openP=id=>{
  const p=byId(id),w=A[p.a];let n=1;
- $("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="im${p.img?" po":""}">${pic(p)}</div><div class="in"><span class="who" style="background:${w[2]};color:${w[3]}">${w[0]} · ${p.age}</span><h3>${p.n}</h3><p style="margin:0">${p.x}</p>
+ $("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="im${p.img?" po":""}">${pic(p)}</div><div class="in"><span class="who" style="background:${w[2]};color:${w[3]}">${TAGE[p.t]?p.age+" سنة":w[0]+" · "+p.age}</span><h3>${p.n}</h3><p style="margin:0">${p.x}</p>
  <div class="meta" style="font-size:15px"><span><b>الموعد:</b> ${p.d}</span><span><b>المدة:</b> ${p.len}</span><span><b>المكان:</b> ${p.loc}</span></div>
  ${p.inc.length?`<b>يشمل البرنامج:</b><ul>${p.inc.map(i=>`<li>${i}</li>`).join("")}</ul>`:""}
  ${p.ended||!p.p?"":`<div class="pr"><b style="font-size:24px">${sar(ebLeft(p)?ebPrice(p):p.p)}</b>${ebLeft(p)?`<s>${sar(p.p)}</s>`:""}<small>${p.unit||"للمشارك"}</small></div>${ebNote(p," مقعد بالخصم")}`}
@@ -508,7 +510,7 @@ const progCsv=id=>{const r=rawById(id);const rows=progRows(id,null,true);const q
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="طلاب "+String(r?r.n:id).replace(/[\\/:*?"<>|«»]/g,"").trim()+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
 const drawPrograms=()=>`<div class="tools"><button class="btn bl" id="newP">+ إضافة برنامج</button></div>
  ${(()=>{const up=p=>!p.ended,ord=(a,b)=>up(a)!==up(b)?(up(a)?-1:1):up(a)?a.ds-b.ds:b.ds-a.ds,nx=k=>{const u=P.filter(p=>p.t===k&&up(p)).map(p=>p.ds||99999999);return u.length?Math.min(...u):Infinity},lt=k=>Math.max(0,...P.filter(p=>p.t===k).map(p=>p.ds||0));
- const ks=Object.keys(T).filter(k=>P.some(p=>p.t===k)).sort((a,b)=>nx(a)-nx(b)||lt(b)-lt(a));return ks.length?ks.map(k=>{const ps=P.filter(p=>p.t===k).sort(ord);return `<h3 class="trk">مسار ${T[k][0]} <small>(${ps.length} ${ps.length===1?"برنامج":ps.length===2?"برنامجان":"برامج"})</small></h3><div class="plist">${ps.map(p=>`<div class="prow"><div class="th">${pic(p)}</div><div><b>${p.n}</b><small>${A[p.a][0]} · ${p.d}</small><small>${sar(p.p)} · متبقي ${p.left} من ${p.seat}${p.hidden?' · <span style="color:var(--coral)">مخفي</span>':""}${p.ended?' · منتهٍ':""}</small></div><div class="acts"><button class="mini ok" data-sum="${p.id}">ملخص</button><button class="mini" data-edit="${p.id}">تعديل</button><button class="mini" data-hide="${p.id}">${p.hidden?"إظهار":"إخفاء"}</button><button class="mini del" data-delp="${p.id}">حذف</button></div></div>`).join("")}</div>`}).join(""):`<div class="empty">لا توجد برامج. أضف أول برنامج.</div>`})()}`;
+ const ks=Object.keys(T).filter(k=>P.some(p=>p.t===k)).sort((a,b)=>nx(a)-nx(b)||lt(b)-lt(a));return ks.length?ks.map(k=>{const ps=P.filter(p=>p.t===k).sort(ord);return `<h3 class="trk">مسار ${T[k][0]} <small>(${ps.length} ${ps.length===1?"برنامج":ps.length===2?"برنامجان":"برامج"})</small></h3><div class="plist">${ps.map(p=>`<div class="prow"><div class="th">${pic(p)}</div><div><b>${p.n}</b><small>${TAGE[p.t]?p.age+" سنة":A[p.a][0]} · ${p.d}</small><small>${sar(p.p)} · متبقي ${p.left} من ${p.seat}${p.hidden?' · <span style="color:var(--coral)">مخفي</span>':""}${p.ended?' · منتهٍ':""}</small></div><div class="acts"><button class="mini ok" data-sum="${p.id}">ملخص</button><button class="mini" data-edit="${p.id}">تعديل</button><button class="mini" data-hide="${p.id}">${p.hidden?"إظهار":"إخفاء"}</button><button class="mini del" data-delp="${p.id}">حذف</button></div></div>`).join("")}</div>`}).join(""):`<div class="empty">لا توجد برامج. أضف أول برنامج.</div>`})()}`;
 const recips=()=>{const m=new Map();allB().forEach(b=>{if(b.consent&&b.phone&&!m.has(intl(b.phone)))m.set(intl(b.phone),b.name)});return [...m]};
 let annP=null;
 /* ===== اتصال الواتساب ووصول الرسائل ===== */
@@ -728,7 +730,7 @@ const progForm=id=>{
  $("#modal").classList.add("on");$("#ov").classList.add("on");$("#mx").onclick=closeAll;
  if(!T[r.t]||(r.t==="other"&&!id))$("#ft").value=Object.keys(T)[0];
  $("#ft").onchange=()=>{$("#ntBox").hidden=$("#ft").value!=="__new"};
- const ageOf=k=>String(A[k]?A[k][1]:"").replace(/\s*(سنة|سنوات)$/,"");$("#fa").onchange=()=>{$("#fage").value=ageOf($("#fa").value)};$("#fa").onchange();
+ const ageOf=k=>String(A[k]?A[k][1]:"").replace(/\s*(سنة|سنوات)$/,"");$("#fa").onchange=()=>{$("#fage").value=tAge($("#ft").value)||ageOf($("#fa").value)};$("#fa").onchange();$("#ft").addEventListener("change",$("#fa").onchange);
  $("#pf").onsubmit=async e=>{e.preventDefault();
   const o={};for(const k in f)o[f[k]]=$("#"+k).value.trim();
   if(!o.n){$("#pmsg").textContent="اكتب اسم البرنامج";return}
