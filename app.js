@@ -321,15 +321,14 @@ const openP=id=>{
 };
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeAll();const t=e.target.closest("button");if(!t)return;
  if(t.dataset.csv){progCsv(t.dataset.csv);return}
- if(t.id==="pmSend"){sendProgMsg(t);return}
+ if(t.dataset.pm){pmAct(t.dataset.pm,t);return}
  if(t.id==="rpTog"){if(!live)return;const id=t.dataset.pid,on=SET.rp===id;t.disabled=true;db.doc("settings/main").set({rp:on?"":id},{merge:true}).then(()=>{SET.rp=on?"":id;toast(on?"انشال شريط التقييم":"ظهر شريط التقييم في الصفحة الرئيسية ✓");progSum(id)}).catch(()=>{t.disabled=false;toast("تعذّر الحفظ")});return}
- if(t.id==="pmNo"){const b=$("#pmSend"),n=$("#pmN");if(b){delete b.dataset.arm;b.textContent="إرسال"}if(n){n.className="note";n.textContent="ما انرسلت الرسالة."}t.remove();return}
  if(t.dataset.att){togAtt(t);return}
  if(t.id==="crAdd"){const a=Math.round(num($("#crA").value)*100)/100;if(!(a>0)){toast("اكتب مبلغ الرصيد");return}if(!live)return;t.disabled=true;
   db.doc("credit/"+t.dataset.cru).set({g:firebase.firestore.FieldValue.arrayUnion({n:t.dataset.crk,name:t.dataset.crname,amt:a,at:Date.now(),note:($("#crN").value||"").trim().slice(0,120)})},{merge:true}).then(()=>{toast("تمت إضافة الرصيد ✓");setTimeout(()=>stuCard(t.dataset.stu),400)}).catch(()=>{t.disabled=false;toast("تعذّر الحفظ")});return}
  if(t.dataset.crdel){if(!t.dataset.arm){t.dataset.arm=1;t.textContent="تأكيد الحذف؟";return}const u=t.dataset.crdel,g=((CREDS[u]||{}).g||[]).filter(x=>!(x&&x.n===t.dataset.crn&&String(num(x.at))===t.dataset.crat));
   db.doc("credit/"+u).set({g},{merge:true}).then(()=>{toast("تم الحذف");const k=$("#crAdd");setTimeout(()=>k&&stuCard(k.dataset.stu),400)}).catch(()=>toast("تعذّر الحذف"));return}});
-$("#modal").addEventListener("change",e=>{if(e.target.id==="attDay"){ATTDAY=e.target.value;const id=e.target.dataset.pid;$("#attBox").outerHTML=attList(id,progRows(id));return}if(e.target.id==="pmI"){const f=e.target.files[0],pv=$("#pmP");if(pv)pv.innerHTML=f?`<img src="${URL.createObjectURL(f)}" alt="">`:""}});
+$("#modal").addEventListener("change",e=>{if(e.target.id==="attDay"){ATTDAY=e.target.value;const id=e.target.dataset.pid;$("#attBox").outerHTML=attList(id,progRows(id));return}if(e.target.id==="pmI"){pmEdited();const f=e.target.files[0],pv=$("#pmP");if(pv)pv.innerHTML=f?`<img src="${URL.createObjectURL(f)}" alt="">`:""}});
 
 /* ===== phone bottom bar + whatsapp fab ===== */
 const bnOn=id=>document.querySelectorAll(".bn button").forEach(b=>b.classList.toggle("on",b.id===id));
@@ -476,7 +475,7 @@ const progSum=id=>{const r=rawById(id),p=byId(id);if(!r)return;const rows=progRo
  $("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="in psum" style="grid-column:1/-1"><h3>ملخص ${esc(r.n)}</h3><p class="note" style="text-align:start;margin:0">${esc(p?p.d:r.d||"")} · المقاعد المتبقية ${left} من ${seat} · التقييم ${RT[id]?`<b class="stz">★</b> <b>${(RT[id].s/RT[id].n).toFixed(1)}</b> من ${RT[id].n} ${RT[id].n===1?"تقييم":"تقييمات"}`:"ما فيه تقييمات للحين"}</p>
  <div class="kpis">${[["الطلاب المسجلين",rows.length],["بانتظار التأكيد",rows.filter(x=>x.status!=="accepted").length],["المؤكدة",rows.filter(x=>x.status==="accepted").length],["الإيرادات",sar(fr.book+fr.inc)],["المصروفات",sar(fr.exp)],["صافي الإيرادات",sar(fr.book+fr.inc-fr.exp)]].map(k=>`<div class="kpi"><span>${k[0]}</span><b>${k[1]}</b></div>`).join("")}</div>
  ${false?`<div class="panel"><h4>شريط التقييم في الصفحة الرئيسية</h4><p class="note" style="text-align:start;margin:0 0 8px">يطلع لكل زوار الموقع: «شاركت في ${esc(r.n)}؟ قيّم البرنامج». اللي يضغطه يكتب اسمه وجواله، ونربطه بتسجيله ويقيّم.</p><button class="btn ${SET.rp===String(id)?"bl":""}" id="rpTog" data-pid="${esc(id)}" type="button">${SET.rp===String(id)?"إخفاء الشريط":"إظهار الشريط"}</button></div>`:""}
- <div class="panel"><h4>رسالة لأولياء أمور البرنامج</h4>${phonesOf(rows).length?`<textarea id="pmT" rows="4" placeholder="اكتب الرسالة هنا… مثال: نذكّركم إن البرنامج يبدأ بكرة الساعة 4 العصر"></textarea><label class="pmimg" for="pmI">صورة مع الرسالة (اختياري)<input id="pmI" type="file" accept="image/*"></label><div class="imgprev" id="pmP"></div><div class="pm-f"><span class="note" id="pmN" style="margin:0">تنرسل من واتساب المؤسسة إلى ${phonesOf(rows).length} ولي أمر في هذا البرنامج فقط.</span><button class="btn" id="pmSend" data-pid="${esc(id)}">إرسال</button></div>`:`<p class="note" style="text-align:start;margin:0">ما فيه أولياء أمور مسجلين في هذا البرنامج للحين.</p>`}</div>
+ <div class="panel"><h4>رسالة لأولياء أمور البرنامج</h4>${phonesOf(rows).length?`<textarea id="pmT" rows="4" placeholder="اكتب الرسالة هنا… مثال: نذكّركم إن البرنامج يبدأ بكرة الساعة 4 العصر"></textarea><label class="pmimg" for="pmI">صورة مع الرسالة (اختياري)<input id="pmI" type="file" accept="image/*"></label><div class="imgprev" id="pmP"></div><label for="bcPh2" class="pmimg">رقمك للتجربة<input id="bcPh2" class="wlq" style="margin:4px 0 0" dir="ltr" inputmode="tel" placeholder="05xxxxxxxx" value="${esc(bcPh)}"></label><p class="note" id="pmN" style="text-align:start;margin:8px 0">تنرسل من واتساب المؤسسة إلى ${phonesOf(rows).length} ولي أمر في هذا البرنامج فقط.</p><div id="pmBox" data-pid="${esc(id)}">${PM=null,pmHtml(id)}</div>`:`<p class="note" style="text-align:start;margin:0">ما فيه أولياء أمور مسجلين في هذا البرنامج للحين.</p>`}</div>
  <div class="two"><div class="panel"><h4>الأعمار</h4>${bars(ageM)}</div><div class="panel"><h4>الأحياء</h4>${bars(cnt(x=>x.district))}</div></div>
  ${(()=>{const rn=[];const seen=new Set();rows.forEach(x=>{if(x.rnote&&!seen.has(x.ref)){seen.add(x.ref);rn.push(x)}});return rn.length?`<div class="panel"><h4>ملاحظات أولياء الأمور على البرنامج</h4>${rn.map(x=>`<div class="rn">${stars(x.rate)}<p>${esc(x.rnote)}</p><small>ولي أمر ${esc(x.name)} · <span dir="ltr">${esc(x.phone||"")}</span></small></div>`).join("")}</div>`:""})()}
  ${hl.length?`<div class="panel"><h4>ملاحظات صحية</h4>${hl.map(x=>`<p class="hn"><b>${esc(x.name)}</b> ${esc(x.health)}</p>`).join("")}</div>`:""}
@@ -497,18 +496,6 @@ const togAtt=async t=>{const k=t.dataset.att,id=t.dataset.pid,d=ATT[ATTDAY]=ATT[
  t.classList.toggle("on",o);t.querySelector("b").textContent=o?"حاضر ✓":"غائب";const n=$("#attN"),all=document.querySelectorAll("#attBox .att").length;if(n)n.textContent="حضر "+Object.keys(d).length+" من "+all;
  if(!live)return;try{await db.doc("attend/"+id).set({d:{[ATTDAY]:{[k]:o?true:firebase.firestore.FieldValue.delete()}}},{merge:true})}catch(e){toast("تعذّر حفظ التحضير")}};
 const phonesOf=rows=>[...new Set(rows.map(x=>intl(x.phone||"")).filter(x=>/^\d{10,15}$/.test(x)))];
-const sendProgMsg=async btn=>{const id=btn.dataset.pid,r=rawById(id),text=($("#pmT").value||"").trim(),ph=phonesOf(progRows(id)),hook=window.NAFES_FB&&NAFES_FB.hook,note=$("#pmN");
- if(!text){note.textContent="اكتب الرسالة أولًا";return}
- const u=window.firebase&&firebase.auth&&firebase.auth().currentUser;if(!hook||!u){note.textContent="سجّل دخول الإدارة أولًا";return}
- if(!btn.dataset.arm){btn.dataset.arm="1";note.className="msg no";note.innerHTML=`<b>متأكد تبي ترسل هذي الرسالة${$("#pmI")&&$("#pmI").files[0]?" مع الصورة":""} لـ ${ph.length} ولي أمر في «${esc(r?r.n:"")}»؟</b>`;btn.textContent="تأكيد الإرسال";btn.insertAdjacentHTML("afterend",`<button class="btn bl" id="pmNo" type="button">إلغاء</button>`);return}
- delete btn.dataset.arm;const cn=$("#pmNo");if(cn)cn.remove();
- btn.disabled=true;btn.textContent="جارٍ الإرسال…";
- try{let image="";const f=$("#pmI")&&$("#pmI").files[0];
-  if(f){note.textContent="جارٍ رفع الصورة…";const img=await shrinkMsgImg(f);const iid=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>"abcdefghijkmnpqrstuvwxyz23456789"[b%32]).join("");await db.doc("msgimg/"+iid).set({img,at:Date.now()});image="fs:"+iid}
-  await fetch(hook,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"pmsg",idToken:await u.getIdToken(),text,phones:ph,program:r?r.n:"",image})});
-  $("#pmT").value="";if($("#pmI"))$("#pmI").value="";if($("#pmP"))$("#pmP").innerHTML="";note.textContent="✓ انضافت الرسالة للإرسال. تبدأ تنرسل خلال دقيقة تقريبًا، وتشوف وصولها في تبويب «وصول الرسائل».";btn.textContent="إرسال"}
- catch(e){note.textContent="تعذّر الإرسال، تأكد من الإنترنت وحاول مرة ثانية.";btn.textContent="إرسال"}
- btn.disabled=false};
 const allPhones=()=>[...new Set(allB().filter(b=>!OFF(b.status)).map(b=>intl(b.phone||"")).filter(x=>/^\d{10,15}$/.test(x)))];
 const queueMsg=async({text,file,phones,all,program})=>{const u=window.firebase&&firebase.auth&&firebase.auth().currentUser,hook=window.NAFES_FB&&NAFES_FB.hook;if(!hook||!u)throw new Error("login");
  let image="";if(file){const img=await shrinkMsgImg(file);const iid=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>"abcdefghijkmnpqrstuvwxyz23456789"[b%32]).join("");await db.doc("msgimg/"+iid).set({img,at:Date.now()});image="fs:"+iid}
@@ -549,22 +536,40 @@ const drawLogParts=()=>{if($("#wlTop"))$("#wlTop").innerHTML=wlTop();if($("#wlLi
 const wlConn=()=>WST&&!waStale()&&WST.state==="ready"?"":`<div class="wast bad"><i></i><div><b>الواتساب غير متصل الآن</b><span>الرسائل الجديدة تنتظر لين يرجع الاتصال. <button class="mini" type="button" data-tab="wa">افتح الاتصال</button></span></div></div>`;
 const drawLog=()=>`<div id="wlConn">${wlConn()}</div><div id="wlTop">${wlTop()}</div><div class="panel" style="margin-top:12px"><h3>وصول الرسائل</h3><p class="note" style="text-align:start;margin:0 0 10px">الحالة تتحدث لحالها من واتساب. «انقرت» ما تطلع إذا ولي الأمر مقفل علامات القراءة (الصح الأزرق)، فاعتمد على «وصلت».</p><input id="wlQ" class="wlq" placeholder="بحث بالاسم أو الجوال أو رقم الحجز" value="${esc(wlQ)}"><div id="wlList">${wlList()}</div></div>`;
 const subWa=()=>{db.doc("wa/status").onSnapshot(s=>{WST=s.exists?s.data():null;drawConn();if(tab==="log"&&$("#wlConn"))$("#wlConn").innerHTML=wlConn()},e=>console.warn("wa",e));
- db.collection("walog").orderBy("at","desc").limit(500).onSnapshot(s=>{WLOG=s.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>num(b.at)-num(a.at));if(tab==="log")drawLogParts();if(BC&&!BC.sure)drawBc()},e=>console.warn("walog",e));
+ db.collection("walog").orderBy("at","desc").limit(500).onSnapshot(s=>{WLOG=s.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>num(b.at)-num(a.at));if(tab==="log")drawLogParts();if(BC&&!BC.sure)drawBc();if(PM&&!PM.sure)drawPm()},e=>console.warn("walog",e));
  db.doc("wa/cfg").get().then(d=>{if(d.exists&&!bcPh){bcPh="0"+String(d.data().test||"").replace(/^966/,"");const i=$("#bcPh");if(i&&!i.value)i.value=bcPh}}).catch(()=>{});
  setInterval(()=>{if(tab==="wa")drawConn()},2e4)};
-document.addEventListener("input",e=>{if(e.target.id==="bcT"){bcText=e.target.value;bcEdited()}if(e.target.id==="bcPh")bcPh=e.target.value;if(e.target.id==="wlQ"){wlQ=e.target.value;$("#wlList").innerHTML=wlList()}});
+document.addEventListener("input",e=>{if(e.target.id==="bcT"){bcText=e.target.value;bcEdited()}if(e.target.id==="pmT")pmEdited();if(e.target.id==="bcPh"||e.target.id==="bcPh2")bcPh=e.target.value;if(e.target.id==="wlQ"){wlQ=e.target.value;$("#wlList").innerHTML=wlList()}});
 document.addEventListener("click",e=>{const f=e.target.closest("[data-wlf]");if(f){wlF=f.dataset.wlf;drawLogParts();return}
  const c=e.target.closest("[data-wac]"),n=e.target.closest("[data-wan]"),el=$("#waConn");if(n&&el){delete el.dataset.arm;drawConn();return}if(!c||!el)return;const a=c.dataset.wac;
  if(a==="relink"&&!c.dataset.yes){el.dataset.arm="1";c.closest(".acts").innerHTML=`<p class="note" style="text-align:start;margin:0;flex-basis:100%">بينفصل واتساب المؤسسة عن السيرفر، وتوقف الرسائل لين تربطه بباركود جديد. لازم جوال المؤسسة يكون معك.</p><button class="mini del" type="button" data-wac="relink" data-yes="1">نعم، افصل واربط من جديد</button><button class="mini" type="button" data-wan="1">تراجع</button>`;return}
  delete el.dataset.arm;c.disabled=true;waWake=Date.now();waCmd(a)});
 /* الإرسال لجميع العملاء: لازم تنرسل تجربة على رقم الإدارة أولًا، وأي تعديل بعدها يحتاج تجربة جديدة */
 let bcText="",bcFile=null,bcPh="",BC=null;
-const bcLog=()=>BC&&WLOG.find(x=>intl(x.phone||"")===BC.phone&&/تجربة/.test(x.prog||"")&&!BC.seen.has(x.id));
+const testLog=B=>B&&WLOG.find(x=>intl(x.phone||"")===B.phone&&/^تجربة/.test(x.prog||"")&&!B.seen.has(x.id));
+const bcLog=()=>testLog(BC);
+const testLine=x=>{const a=x?num(x.ack):null,bad=a!==null&&a<0,ok=a!==null&&a>=1;return{bad,ok,line:bad?`ما انرسلت التجربة: ${esc(x.err||"رفضها واتساب")}`:a>=2?"✓ وصلت التجربة لجوالك. راجع النص والصورة.":ok?"انرسلت التجربة، راجع جوالك.":"جارٍ إرسال التجربة لرقمك… عادة أقل من دقيقتين."}};
+const testErr=(text)=>!text?"اكتب الرسالة أولًا":!/^9665\d{8}$/.test(intl(bcPh))?"اكتب رقمك للتجربة (05xxxxxxxx)":waStale()||WST.state!=="ready"?"الواتساب غير متصل الآن. شف الاتصال في الإعدادات والرسائل.":"";
+const testSend=async(text,file,program)=>{const ph=intl(bcPh);db.doc("wa/cfg").set({test:ph}).catch(()=>{});const seen=new Set(WLOG.map(x=>x.id));await queueMsg({text,file,phones:[ph],program});return{phone:ph,seen,sure:false}};
+/* رسالة برنامج واحد: نفس الشرط، تجربة على رقم الإدارة قبل كل رسالة */
+let PM=null;
+const pmHtml=id=>{const n=phonesOf(progRows(id)).length,r=rawById(id);
+ if(!PM||PM.pid!==id)return `<button class="btn" data-pm="test" data-pid="${esc(id)}" type="button">1. أرسل تجربة على رقمي أولًا</button>`;
+ const T=testLine(testLog(PM)),B=(a,l,c)=>`<button class="btn${c||""}" data-pm="${a}" data-pid="${esc(id)}" type="button">${l}</button>`,again=B("reset",T.ok||T.bad?"إعادة التجربة":"إلغاء"," ln");
+ return PM.sure?`<div class="bcconf"><b>متأكد؟ بترسل لـ ${n} ولي أمر في «${esc(r?r.n:"")}»، وما تقدر تسحبها بعدين.</b><div class="pbtns">${B("yes","نعم، أرسل")}${B("back","تراجع"," ln")}</div></div>`:`<div class="bcconf"><b>${T.line}</b><div class="pbtns">${T.ok?B("sure","2. أرسل لـ "+n+" ولي أمر"):""}${again}</div></div>`};
+const drawPm=()=>{const el=$("#pmBox");if(el)el.innerHTML=pmHtml(el.dataset.pid)};
+const pmEdited=()=>{if(PM){PM=null;drawPm();const n=$("#pmN");if(n){n.className="note";n.textContent="عدّلت الرسالة، أرسل تجربة جديدة."}}};
+const pmAct=(a,t)=>{const id=t.dataset.pid,r=rawById(id),text=($("#pmT").value||"").trim(),file=$("#pmI")&&$("#pmI").files[0]||null,say=(c,x)=>{const m=$("#pmN");if(m){m.className=c;m.textContent=x}},err=e=>say("msg no",e.message==="login"?"سجّل دخول الإدارة أولًا":"تعذّر الإرسال، حاول مرة ثانية.");
+ say("note","");
+ if(a==="reset"){PM=null;drawPm();return}
+ if(a==="sure"||a==="back"){if(PM){PM.sure=a==="sure";drawPm()}return}
+ if(a==="test"){const e=testErr(text);if(e)return say("msg no",e);t.disabled=true;t.textContent="جارٍ الإرسال…";testSend(text,file,"تجربة: "+(r?r.n:"")).then(B=>{PM={...B,pid:id}}).catch(err).finally(drawPm);return}
+ if(a==="yes"){const x=testLog(PM),ph=phonesOf(progRows(id));if(!PM||!PM.sure||!x||num(x.ack)<1||!ph.length)return drawPm();t.disabled=true;t.textContent="جارٍ الإرسال…";const keep=PM;PM=null;
+  queueMsg({text,file,phones:ph,program:r?r.n:""}).then(()=>{if($("#pmT"))$("#pmT").value="";if($("#pmI"))$("#pmI").value="";if($("#pmP"))$("#pmP").innerHTML="";say("note","✓ بدأ الإرسال. تابع وصولها في تبويب «وصول الرسائل».")}).catch(e=>{PM=keep;err(e)}).finally(drawPm)}};
 const bcOpen=()=>!waStale()&&WST.bc===true;
 const bcHtml=()=>{
  if(!BC)return `<button class="btn" id="bcTest" type="button">1. أرسل تجربة على رقمي أولًا</button>`;
- const x=bcLog(),a=x?num(x.ack):null,bad=a!==null&&a<0,ok=a!==null&&a>=1;
- const line=bad?`ما انرسلت التجربة: ${esc(x.err||"رفضها واتساب")}`:a>=2?"✓ وصلت التجربة لجوالك. راجع النص والصورة.":ok?"انرسلت التجربة، راجع جوالك.":"جارٍ إرسال التجربة لرقمك… عادة أقل من دقيقتين.";
+ const {bad,ok,line}=testLine(bcLog());
  const again='<button class="btn ln" data-bc="reset" type="button">'+(ok||bad?"إعادة التجربة":"إلغاء")+'</button>';
  if(!ok)return `<div class="bcconf"><b>${line}</b><div class="pbtns">${again}</div></div>`;
  if(!bcOpen())return `<div class="bcconf"><b>${line}</b><p class="note" style="text-align:start;margin:6px 0 0">الإرسال للجميع ينفتح بعد تحديث البرنامج على السيرفر وهو متصل.</p><div class="pbtns">${again}</div></div>`;
@@ -576,10 +581,7 @@ const bcAct=(a,t)=>{const n=$("#bcN"),say=(c,x)=>{const m=$("#bcN");if(m){m.clas
  const err=e=>say("no",e.message==="login"?"سجّل دخول الإدارة أولًا":"تعذّر الإرسال، حاول مرة ثانية.");
  if(a==="reset"){BC=null;drawBc();return}
  if(a==="sure"||a==="back"){if(BC){BC.sure=a==="sure";drawBc()}return}
- if(a==="test"){if(!bcText.trim())return say("no","اكتب الرسالة أولًا");const ph=intl(bcPh);if(!/^9665\d{8}$/.test(ph))return say("no","اكتب رقمك للتجربة (05xxxxxxxx)");
-  if(waStale()||WST.state!=="ready")return say("no","الواتساب غير متصل الآن. شف خانة الاتصال فوق.");
-  t.disabled=true;t.textContent="جارٍ الإرسال…";db.doc("wa/cfg").set({test:ph}).catch(()=>{});const seen=new Set(WLOG.map(x=>x.id));
-  queueMsg({text:bcText.trim(),file:bcFile,phones:[ph],program:"تجربة قبل الإرسال للجميع"}).then(()=>{BC={phone:ph,seen,sure:false}}).catch(err).finally(drawBc);return}
+ if(a==="test"){const e=testErr(bcText.trim());if(e)return say("no",e);t.disabled=true;t.textContent="جارٍ الإرسال…";testSend(bcText.trim(),bcFile,"تجربة قبل الإرسال للجميع").then(B=>{BC=B}).catch(err).finally(drawBc);return}
  if(a==="yes"){const x=bcLog();if(!BC||!BC.sure||!x||num(x.ack)<1||!bcOpen())return drawBc();t.disabled=true;t.textContent="جارٍ الإرسال…";const keep=BC;BC=null;
   queueMsg({text:bcText.trim(),file:bcFile,all:true,program:"جميع العملاء"}).then(()=>{bcText="";bcFile=null;if($("#bcT"))$("#bcT").value="";if($("#bcI"))$("#bcI").value="";if($("#bcP"))$("#bcP").innerHTML="";say("ok","✓ بدأ الإرسال لجميع العملاء. تابع وصولها في تبويب «وصول الرسائل».")}).catch(e=>{BC=keep;err(e)}).finally(drawBc)}};
 const drawWa=()=>{
