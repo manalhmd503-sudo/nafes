@@ -96,15 +96,17 @@ const sha = (b) => require('crypto').createHash('sha256').update(b).digest('hex'
 const VER = sha(fs.readFileSync(__filename));
 const SRC = 'https://raw.githubusercontent.com/manalhmd503-sudo/nafes/main/wa-sender/send.js';
 // ينزّل آخر نسخة من مستودع الموقع، ويتأكد إنها نفس اللي وافقت عليها الإدارة وإنها سليمة، ويحتفظ بالسابقة
+let tried = ''; try { tried = fs.readFileSync('last_try.txt', 'utf8').trim(); } catch (e) {}
 async function update(want) {
   const r = await within(fetch(SRC + '?t=' + Date.now(), { cache: 'no-store' }), 30000), b = Buffer.from(await r.arrayBuffer());
   if (!r.ok || b.length < 5000) throw new Error('تعذّر تنزيل التحديث');
   const v = sha(b); if (v === VER) return false;
-  if (!/^[0-9a-f]{16}$/.test(want || '') || v !== want) throw new Error('نسخة التحديث تغيّرت، حدّث الصفحة وحاول بعد 5 دقائق');
+  if (want === 'auto') { if (tried === v) return false; }   // نسخة جربناها وما اشتغلت ورجعنا عنها: ما نعيدها
+  else if (!/^[0-9a-f]{16}$/.test(want || '') || v !== want) throw new Error('نسخة التحديث تغيّرت، حدّث الصفحة وحاول بعد 5 دقائق');
   fs.writeFileSync('send.new.js', b);
   const t = require('child_process').spawnSync(process.execPath, ['--check', 'send.new.js'], { timeout: 20000 });
   if (t.status !== 0) { fs.unlinkSync('send.new.js'); throw new Error('ملف التحديث فيه خطأ، ما تغيّر شي'); }
-  fs.copyFileSync(__filename, 'send.prev.js'); staged = true; fs.writeFileSync('update.json', '{"tries":0}'); fs.renameSync('send.new.js', 'send.js');
+  tried = v; fs.writeFileSync('last_try.txt', v); fs.copyFileSync(__filename, 'send.prev.js'); staged = true; fs.writeFileSync('update.json', '{"tries":0}'); fs.renameSync('send.new.js', 'send.js');
   return true;
 }
 let staged = false;   // تحديث نزل وينتظر التشغيل: لا نمسح علامته
@@ -182,6 +184,11 @@ setInterval(() => {
   if (st.state !== 'starting' || !authAt || Date.now() - authAt < 30e3 || Date.now() - authAt > 160e3) return;
   within(client.pupPage.evaluate(() => { if (window.onAppStateHasSyncedEvent) window.onAppStateHasSyncedEvent(); }), 15000).catch(() => {});
 }, 35e3);
+// تحديث تلقائي: أي تعديل ينرفع لمستودع الموقع ياخذه البرنامج لحاله، بشرط ما يكون وسط إرسال
+setInterval(async () => {
+  if (st.state !== 'ready' || busy || leaving || staged) return;
+  try { if (await update('auto')) await bye('تحديث تلقائي للبرنامج'); } catch (e) { console.log('تحديث:', e.message); }
+}, 10 * 60e3);
 setInterval(() => sync(), 45e3);
 setInterval(() => { if (((st.state === 'qr' || st.state === 'pair') && Date.now() < fast) || Object.keys(logQ).length) sync(); }, 12e3);   // أسرع وقت الربط أو إذا فيه تحديث
 // بعد إعادة التشغيل: نراجع الرسائل اللي ما عرفنا وصولها
