@@ -129,7 +129,8 @@ async function runCmd(c) {
   }
 }
 client.on('loading_screen', (p) => console.log('جاري تحميل واتساب', p + '%'));
-client.on('authenticated', () => { console.log('تم الدخول، ننتظر الجاهزية…'); setState({ state: 'starting', qr: '', code: '', msg: '' }); });
+let authAt = 0;
+client.on('authenticated', () => { authAt = Date.now(); console.log('تم الدخول، ننتظر الجاهزية…'); setState({ state: 'starting', qr: '', code: '', msg: '' }); });
 client.on('auth_failure', (m) => { console.log('فشل الدخول:', m); setState({ state: 'off', msg: 'فشل الدخول' }); });
 client.on('code', (c) => setState({ state: 'pair', code: String(c), msg: '', since: Date.now() }));
 client.on('qr', q => {
@@ -151,8 +152,14 @@ setInterval(async () => {
     let s = ''; try { s = await within(client.getState(), 20000); } catch (e) {}
     bad = s === 'CONNECTED' ? 0 : bad + 1;
     if (bad >= 5) return bye('الواتساب ما يرد، نعيد التشغيل', 'off');
-  } else if (st.state !== 'qr' && st.state !== 'pair' && Date.now() - st.since > 6 * 60e3) return bye('طوّل وهو يحاول يتصل، نعيد التشغيل', 'off');
+  } else if (st.state === 'starting' && authAt && Date.now() - authAt > 170e3) return bye('دخل وما اكتملت الجاهزية، نعيد التشغيل', 'off');
+  else if (st.state !== 'qr' && st.state !== 'pair' && Date.now() - st.since > 6 * 60e3) return bye('طوّل وهو يحاول يتصل، نعيد التشغيل', 'off');
 }, 60e3);
+// أحيانًا الصفحة تتحدث وقت الدخول فتضيع إشارة الجاهزية: نطلقها من جديد
+setInterval(() => {
+  if (st.state !== 'starting' || !authAt || Date.now() - authAt < 30e3 || Date.now() - authAt > 160e3) return;
+  within(client.pupPage.evaluate(() => { if (window.onAppStateHasSyncedEvent) window.onAppStateHasSyncedEvent(); }), 15000).catch(() => {});
+}, 35e3);
 setInterval(() => sync(), 45e3);
 setInterval(() => { if (((st.state === 'qr' || st.state === 'pair') && Date.now() < fast) || Object.keys(logQ).length) sync(); }, 12e3);   // أسرع وقت الربط أو إذا فيه تحديث
 // بعد إعادة التشغيل: نراجع الرسائل اللي ما عرفنا وصولها
