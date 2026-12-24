@@ -46,6 +46,9 @@ service cloud.firestore {
     match /credit/{uid}  { allow read: if isAdmin() || me(uid); allow write: if isAdmin(); }
     // تحضير الطلاب
     match /attend/{pid}  { allow read, write: if isAdmin(); }
+    // اتصال الواتساب ووصول الرسائل: للإدارة فقط
+    match /wa/{id}       { allow read, write: if isAdmin(); }
+    match /walog/{id}    { allow read, delete: if isAdmin(); }
     // عدّاد زيارات الموقع لكل يوم: يزيد واحد بس
     match /stats/{d} {
       allow read, delete: if isAdmin();

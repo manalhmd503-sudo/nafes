@@ -262,7 +262,12 @@ body:has(.drawer.on),body:has(.modal.on){overflow:hidden}
 .msgs label{display:flex;flex-direction:column;gap:6px;font-weight:700}.msgs label span small{display:block;font-weight:400}
 .msgs textarea{width:100%;font:inherit;font-weight:400;line-height:1.6;padding:10px;border-radius:10px;border:1px solid var(--line);resize:vertical}
 .msgs .mini{align-self:flex-start}
-.offr td{opacity:.55}.pill{display:inline-block;white-space:nowrap;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.offr td{opacity:.55}
+.wast{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--soft);margin-bottom:4px}.wast i{flex:none;width:12px;height:12px;border-radius:50%;margin-top:7px;background:#e0a100}.wast.ok i{background:#1f9e55}.wast.bad i{background:var(--coral)}.wast b{display:block}.wast span{display:block;font-size:14px;color:var(--mute)}
+.waqrb{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-top:14px}.waqr{width:min(300px,100%);height:auto;border-radius:12px;border:1px solid var(--line);display:block}.waqrb>div{flex:1 1 240px}.wasteps{margin:0 0 12px;padding-inline-start:20px;line-height:1.9}.wacode{font:700 clamp(30px,8vw,44px)/1.2 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-align:center;padding:18px;border:2px dashed var(--blue);border-radius:14px}
+.wlk{font:inherit;color:inherit;text-align:start;cursor:pointer}.wlk.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}.wlq{width:100%;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);margin-bottom:10px}
+.wls{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;background:#fff0cc;color:#7a5200}.wls.ok{background:#d9f2e3;color:#12683a}.wls.read{background:#d8ebfa;color:#0b5a94}.wls.bad{background:#fbdeda;color:#9c2a1e}details.wltx{font-size:13px;color:var(--mute);white-space:pre-line;border:0;background:none;padding:0;margin:0}details.wltx summary{cursor:pointer;padding:0;font-weight:500}
+.pill{display:inline-block;white-space:nowrap;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
 .wa{position:fixed;right:16px;bottom:20px;z-index:35;width:56px;height:56px;border-radius:50%;background:#25d366;display:grid;place-items:center;box-shadow:0 6px 18px rgb(0 0 0/.18)}
 .wa svg{width:30px;height:30px}
 .wa-b,.wa-m{background:#1f9e55;color:#fff}
@@ -474,7 +479,7 @@ td small{display:block;color:var(--mute);font-size:13px}
     <a class="btn ln" href="#top">عرض الموقع</a>
   </div>
   <nav class="wrap atabs">
-    <button class="atab on" data-tab="overview">الإحصائيات</button><button class="atab" data-tab="bookings">الحجوزات</button><button class="atab" data-tab="programs">البرامج</button><button class="atab" data-tab="students">الطلاب</button><button class="atab" data-tab="fin">المالية</button><button class="atab" data-tab="codes">أكواد الخصم</button><button class="atab" data-tab="wa">الإعدادات والرسائل</button>
+    <button class="atab on" data-tab="overview">الإحصائيات</button><button class="atab" data-tab="bookings">الحجوزات</button><button class="atab" data-tab="programs">البرامج</button><button class="atab" data-tab="students">الطلاب</button><button class="atab" data-tab="fin">المالية</button><button class="atab" data-tab="codes">أكواد الخصم</button><button class="atab" data-tab="log">وصول الرسائل</button><button class="atab" data-tab="wa">الإعدادات والرسائل</button>
   </nav></div>
   <div class="wrap" id="admBody"></div>
 </section>
@@ -497,8 +502,8 @@ td small{display:block;color:var(--mute);font-size:13px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261220b"></script>
-<script src="fb.js?v=20261220b"></script>
-<script src="app.js?v=20261220b"></script>
+<script src="firebase-config.js?v=20261224a"></script>
+<script src="fb.js?v=20261224a"></script>
+<script src="app.js?v=20261224a"></script>
 </body>
 </html>

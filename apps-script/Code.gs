@@ -26,6 +26,9 @@ function markReady(){
 }
 
 function doPost(e) {
+  // حالة الواتساب ووصول الرسائل: ما تلمس الشيت، فما تحتاج قفل ولا تعطّل الحجوزات
+  let w = null; try { w = JSON.parse(e.postData.contents); } catch (er) {}
+  if (w && w.action === 'wasync') { try { return waSync_(w); } catch (er) { console.log('wasync: ' + er.message); return json_({ ok: 0 }); } }
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -172,7 +175,7 @@ function pendingAds_() {
   const sh = tab_(ADS, AHEAD), last = sh.getLastRow(), list = [];
   if (last < 2) return list;
   sh.getRange(2, 1, last - 1, AHEAD.length).getValues().forEach((r, i) => {
-    if (String(r[3]).trim() === 'جاهز' && String(r[1]).trim()) list.push({ row: i + 2, text: String(r[1]), image: String(r[2] || '').trim(),
+    if (String(r[3]).trim() === 'جاهز' && String(r[1]).trim()) list.push({ row: i + 2, text: String(r[1]), image: String(r[2] || '').trim(), prog: /^برنامج:/.test(String(r[4])) ? String(r[4]).replace(/^برنامج:\s*/, '') : '',
       phones: String(r[5] || '').split(/[,\s]+/).map(normPhone_).filter(x => /^\d{10,15}$/.test(x)) });
   });
   return list.slice(0, 3);
@@ -350,7 +353,7 @@ function pendingAuto_() {
   if (last < 2) return list;
   const v = sh.getRange(2, 1, last - 1, AUHEAD.length).getValues();
   for (let i = 0; i < v.length && list.length < 10; i++)
-    if (String(v[i][5]) === 'جاهز') list.push({ row: i + 2, phone: normPhone_(v[i][2]), text: String(v[i][3]), image: String(v[i][4] || '') });
+    if (String(v[i][5]) === 'جاهز') list.push({ row: i + 2, phone: normPhone_(v[i][2]), text: String(v[i][3]), image: String(v[i][4] || ''), type: String(v[i][6] || ''), ref: String(v[i][7] || '') });
   return list;
 }
 function autoMark_(d) {
@@ -359,6 +362,35 @@ function autoMark_(d) {
   if (!(row >= 2 && row <= sh.getLastRow())) return out('none');
   sh.getRange(row, 6).setValue(clip(d.status, 100));
   return out('ok');
+}
+
+/* ---------- حالة الواتساب ووصول الرسائل (يقرأها مدير الموقع فقط من لوحة الإدارة) ---------- */
+// wa/status: الحالة والباركود، wa/cmd: أمر من لوحة الإدارة، walog/{id}: كل رسالة وهل وصلت
+function waSync_(d) {
+  if (!keyOk_(d.key)) return json_({ ok: 0 });
+  const now = Date.now(), s = d.st || {}, writes = [];
+  const n = Number(s.qrn) || 0, qr = String(s.qr || '');
+  const stat = { state: clip(s.state, 20), qrn: n, qr: n > 20 && n < 180 && qr.length === n * n && /^[01]+$/.test(qr) ? qr : '', code: clip(s.code, 20), me: clip(s.me, 20), msg: clip(s.msg, 160), since: Number(s.since) || 0, last: clip(s.last, 40), at: now };
+  writes.push({ update: { name: DOCS + 'wa/status', fields: tv_(stat).mapValue.fields } });
+  (Array.isArray(d.log) ? d.log : []).slice(0, 60).forEach(x => {
+    const id = String((x && x.id) || ''); if (!/^[A-Za-z0-9]{6,60}$/.test(id)) return;
+    const o = {};
+    ['phone', 'name', 'type', 'ref', 'prog', 'text', 'err'].forEach(k => { if (x[k] != null) o[k] = clip(x[k], k === 'text' ? 200 : 100); });
+    ['at', 'ack', 'dAt', 'rAt'].forEach(k => { if (Number.isFinite(x[k])) o[k] = x[k]; });
+    if (Object.keys(o).length) writes.push({ update: { name: DOCS + 'walog/' + id, fields: tv_(o).mapValue.fields }, updateMask: { fieldPaths: Object.keys(o) } });
+  });
+  fsFetch_(':commit', 'post', { writes: writes });
+  const c = fsDoc_('/wa/cmd'), cmd = c && c.data;
+  if (!cmd || !cmd.id || String(cmd.id) === String(s.last || '')) return json_({ ok: 1 });
+  const res = { id: String(cmd.id), act: String(cmd.act || ''), at: Number(cmd.at) || 0 };
+  if (res.act === 'test') res.phone = PropertiesService.getScriptProperties().getProperty('ADMIN_PHONE') || '';
+  return json_({ ok: 1, cmd: res });
+}
+/** يحذف سجل الرسائل الأقدم من 60 يوم (مرة باليوم) */
+function waPrune_() {
+  const r = fsFetch_(':runQuery', 'post', { structuredQuery: { from: [{ collectionId: 'walog' }], where: { fieldFilter: { field: { fieldPath: 'at' }, op: 'LESS_THAN', value: { integerValue: String(Date.now() - 60 * 24 * HR) } } }, limit: 400 } });
+  const del = (Array.isArray(r) ? r : []).filter(x => x.document).map(x => ({ delete: x.document.name }));
+  if (del.length) fsFetch_(':commit', 'post', { writes: del });
 }
 
 /** رسالة الحجز: تتأكد إن الحجز موجود فعلًا في قاعدة البيانات وتاخذ الجوال والمبلغ منه */
@@ -420,7 +452,7 @@ function autoJobs() {
     });
     // 3) الملخص اليومي الساعة 10 مساءً
     const P = PropertiesService.getScriptProperties();
-    if (hour >= 22 && P.getProperty('sum_day') !== today) { dailySummary_(books, progs, rated, keys); P.setProperty('sum_day', today); }
+    if (hour >= 22 && P.getProperty('sum_day') !== today) { dailySummary_(books, progs, rated, keys); P.setProperty('sum_day', today); try { waPrune_(); } catch (e) {} }
   } finally { lock.releaseLock(); }
 }
 

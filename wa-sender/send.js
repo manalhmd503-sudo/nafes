@@ -44,12 +44,123 @@ const exe = BROWSERS.find(x => x && fs.existsSync(x));
 if (!exe) { console.error('ما لقيت Chrome أو Edge على الجهاز'); process.exit(1); }
 console.log('المتصفح:', exe);
 // جلسة جديدة (nafes2): الجلسة القديمة علقت وما توصل لمرحلة «جاهز»، فيطلب مسح الباركود مرة وحدة
-const client = new Client({ authStrategy: new LocalAuth({ clientId: 'nafes2' }), puppeteer: { headless: true, executablePath: exe, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'] } });
+const client = new Client({ authStrategy: new LocalAuth({ clientId: 'nafes2' }), puppeteer: { headless: true, handleSIGTERM: false, executablePath: exe, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'] } });
+
+// ===== حالة الاتصال ووصول الرسائل: تظهر في لوحة الإدارة (الإعدادات > الاتصال) و(وصول الرسائل) =====
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+const within = (p, ms) => Promise.race([p, wait(ms).then(() => { throw new Error('timeout'); })]);
+const MSGS = 'msgs.json', LASTCMD = 'last_cmd.txt';
+let st = { state: 'starting', qr: '', qrn: 0, code: '', me: '', since: Date.now(), msg: '' };
+let track = {}; try { track = JSON.parse(fs.readFileSync(MSGS, 'utf8')); } catch (e) {}
+let lastCmd = ''; try { lastCmd = fs.readFileSync(LASTCMD, 'utf8').trim(); } catch (e) {}
+let fast = Date.now() + 15 * 60e3;   // تحديث سريع وقت الربط فقط، حتى ما نستهلك حدود السكربت اليومية
+let logQ = {}, early = {}, syncing = false, again = false;
+const saveTrack = () => { const old = Date.now() - 7 * 864e5; for (const k in track) if (track[k].at < old) delete track[k]; try { fs.writeFileSync(MSGS, JSON.stringify(track)); } catch (e) {} };
+const setState = (o) => { const ch = o.state && o.state !== st.state; st = { ...st, ...o, ...(ch ? { since: Date.now() } : {}) }; return sync(); };
+const mid = (id) => String((id && (id.id || id._serialized)) || '').replace(/[^A-Za-z0-9]/g, '').slice(-60);
+const put = (k, o) => { logQ[k] = { ...(logQ[k] || {}), ...o, id: k }; };
+const setAck = (k, ack) => {
+  const t = track[k]; if (!t) { if (Object.keys(early).length > 300) early = {}; early[k] = ack; return; }
+  if (ack === -1 ? t.ack > 0 : ack <= t.ack) return;   // الحالة ما ترجع لورا
+  t.ack = ack; const now = Date.now(), o = { ack };
+  if (ack >= 2 && !t.d) { t.d = now; o.dAt = now; }
+  if (ack >= 3 && !t.r) { t.r = now; o.rAt = now; }
+  put(k, o);
+};
+// كل رسالة ينرسلها البرنامج تتسجل هنا، والرسالة اللي ما انرسلت تتسجل بسببها
+const logSent = (m, info) => {
+  const k = mid(m && m.id); if (!k) return;
+  const at = Date.now(), ack = Math.max(0, Number(m.ack) || 0); track[k] = { s: m.id._serialized, ack, at };
+  put(k, { ...info, text: String(info.text || '').slice(0, 160), at, ack });
+  if (early[k] != null) { const a = early[k]; delete early[k]; setAck(k, a); }
+  saveTrack();
+};
+const logFail = (info, err) => { const at = Date.now(); put('f' + at + Math.random().toString(36).slice(2, 7), { ...info, text: String(info.text || '').slice(0, 160), at, ack: -2, err: String(err).slice(0, 100) }); };
+
+async function sync() {
+  if (syncing) { again = true; return; } syncing = true;
+  const batch = Object.values(logQ).slice(0, 60); batch.forEach(x => delete logQ[x.id]);
+  let ok = false;
+  try {
+    const r = await within(fetch(HOOK, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'wasync', key: KEY, st: { ...st, last: lastCmd }, log: batch }) }), 40000);
+    const j = JSON.parse(await r.text()); ok = j && j.ok === 1;
+    if (ok && j.cmd) runCmd(j.cmd).catch(e => console.log('أمر:', e.message));
+  } catch (e) {}
+  if (!ok) batch.forEach(x => { logQ[x.id] = { ...x, ...(logQ[x.id] || {}) }; });   // تنعاد المحاولة لاحقًا
+  if (batch.length) saveTrack();
+  syncing = false;
+  if (again) { again = false; return sync(); }
+}
+const dropSession = () => { try { fs.rmSync('.wwebjs_auth/session-nafes2', { recursive: true, force: true }); } catch (e) {} };
+let leaving = false;
+const bye = async (msg, state) => {
+  if (leaving) return; leaving = true; console.log(msg);
+  for (let i = 0; i < 60 && (syncing || busy); i++) await wait(500);   // نكمل الرسالة الحالية ونسجلها حتى ما تتكرر
+  await within(setState({ state: state || 'starting', qr: '', code: '', msg }), 15000).catch(() => {});
+  try { await within(client.destroy(), 6000); } catch (e) {}
+  process.exit(1);
+};
+process.on('SIGTERM', () => bye('إيقاف من السيرفر'));
+async function runCmd(c) {
+  if (!c.id || c.id === lastCmd) return;
+  lastCmd = String(c.id).slice(0, 40); try { fs.writeFileSync(LASTCMD, lastCmd); } catch (e) {}
+  if (Date.now() - Number(c.at || 0) > 10 * 60e3) return;   // أمر قديم
+  console.log('أمر من لوحة الإدارة:', c.act);
+  fast = Date.now() + 15 * 60e3;
+  if (c.act === 'wake') return;   // صفحة الاتصال مفتوحة: حدّث الباركود أول بأول
+  if (c.act === 'restart') return bye('إعادة تشغيل من لوحة الإدارة');
+  if (c.act === 'relink') {
+    if (st.state === 'ready') await within(client.logout(), 20000).catch(() => {});
+    try { await within(client.destroy(), 10000); } catch (e) {}
+    dropSession(); return bye('ربط من جديد من لوحة الإدارة');
+  }
+  if (c.act === 'pair') {
+    if (st.state !== 'qr' && st.state !== 'pair') return setState({ msg: 'الواتساب مربوط، ما يحتاج رمز' });
+    try { const code = await within(client.requestPairingCode(MY_NUMBER), 60000); if (code) return setState({ state: 'pair', code: String(code), msg: '' }); throw new Error('empty'); }
+    catch (e) { return setState({ msg: 'تعذّر إصدار الرمز، استخدم الباركود أو حاول بعد دقيقة' }); }
+  }
+  if (c.act === 'test') {
+    if (st.state !== 'ready') return setState({ msg: 'الواتساب غير متصل' });
+    if (!c.phone) return setState({ msg: 'رقم الإدارة غير مضبوط في السكربت' });
+    const text = 'رسالة تجربة من موقع نافس ✓\nالاتصال شغّال.', info = { phone: normPhone(c.phone), text, type: 'تجربة' };
+    try { const id = await client.getNumberId(info.phone); if (!id) throw new Error('الرقم ليس على واتساب'); logSent(await client.sendMessage(id._serialized, text), info); }
+    catch (e) { logFail(info, e.message); }
+    return sync();
+  }
+}
 client.on('loading_screen', (p) => console.log('جاري تحميل واتساب', p + '%'));
-client.on('authenticated', () => console.log('تم الدخول، ننتظر الجاهزية…'));
-client.on('auth_failure', (m) => console.log('فشل الدخول:', m));
-client.on('qr', q => { console.log('امسح الرمز من واتساب > الأجهزة المرتبطة:'); qrcode.generate(q, { small: true }); });
-client.on('disconnected', r => { console.log('انقطع الاتصال:', r); process.exit(1); });
+client.on('authenticated', () => { console.log('تم الدخول، ننتظر الجاهزية…'); setState({ state: 'starting', qr: '', code: '', msg: '' }); });
+client.on('auth_failure', (m) => { console.log('فشل الدخول:', m); setState({ state: 'off', msg: 'فشل الدخول' }); });
+client.on('code', (c) => setState({ state: 'pair', code: String(c), msg: '', since: Date.now() }));
+client.on('qr', q => {
+  console.log('باركود جديد: امسحه من لوحة الإدارة (الإعدادات > الاتصال) أو من هنا');
+  if (process.stdout.isTTY) qrcode.generate(q, { small: true });
+  if (st.state === 'pair' && Date.now() - st.since < 170e3) return;   // رمز الربط معروض، ما نغطيه
+  const Q = require('qrcode-terminal/vendor/QRCode'), L = require('qrcode-terminal/vendor/QRCode/QRErrorCorrectLevel'), c = new Q(-1, L.L);
+  c.addData(q); c.make();
+  const o = { state: 'qr', code: '', msg: '', qrn: c.getModuleCount(), qr: c.modules.map(r => r.map(x => x ? 1 : 0).join('')).join('') };
+  if (Date.now() < fast || st.state !== 'qr') setState(o); else Object.assign(st, o);
+});
+client.on('disconnected', r => { if (String(r) === 'LOGOUT') dropSession(); bye('انقطع الاتصال: ' + r, 'off'); });
+client.on('message_ack', (m, ack) => { if (m && m.fromMe) setAck(mid(m.id), Number(ack)); });
+
+// رقيب: لو علّق البرنامج أو واتساب بدون ما ينقطع، يعيد تشغيل نفسه
+let bad = 0;
+setInterval(async () => {
+  if (st.state === 'ready') {
+    let s = ''; try { s = await within(client.getState(), 20000); } catch (e) {}
+    bad = s === 'CONNECTED' ? 0 : bad + 1;
+    if (bad >= 5) return bye('الواتساب ما يرد، نعيد التشغيل', 'off');
+  } else if (st.state !== 'qr' && st.state !== 'pair' && Date.now() - st.since > 6 * 60e3) return bye('طوّل وهو يحاول يتصل، نعيد التشغيل', 'off');
+}, 60e3);
+setInterval(() => sync(), 45e3);
+setInterval(() => { if (((st.state === 'qr' || st.state === 'pair') && Date.now() < fast) || Object.keys(logQ).length) sync(); }, 12e3);   // أسرع وقت الربط أو إذا فيه تحديث
+// بعد إعادة التشغيل: نراجع الرسائل اللي ما عرفنا وصولها
+async function recheck() {
+  for (const k of Object.keys(track).filter(k => track[k].ack < 3 && track[k].at > Date.now() - 3 * 864e5).slice(-60)) {
+    try { const m = await within(client.getMessageById(track[k].s), 15000); if (m) setAck(k, Number(m.ack)); } catch (e) {}
+  }
+}
 
 const getJson = async (action) => { const r = await fetch(HOOK + '?key=' + encodeURIComponent(KEY) + '&action=' + action, { redirect: 'follow' }); try { return JSON.parse(await r.text()); } catch (e) { return []; } };
 const post = (o) => fetch(HOOK, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: KEY, ...o }) }).catch(() => {});
@@ -57,12 +168,14 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 async function handleBookings() {
   for (const b of await pending()) {
+    if (leaving) return;
+    const info = { phone: normPhone(b.phone), name: b.name || '', type: 'حجز', ref: b.ref, text: MESSAGE(b) };
     try {
       const id = await client.getNumberId(normPhone(b.phone));
-      if (!id) { await mark(b.ref, 'الرقم ليس على واتساب'); continue; }
-      await client.sendMessage(id._serialized, MESSAGE(b));
+      if (!id) { logFail(info, 'الرقم ليس على واتساب'); await mark(b.ref, 'الرقم ليس على واتساب'); continue; }
+      logSent(await client.sendMessage(id._serialized, info.text), info);
       await mark(b.ref, 'أُرسلت'); console.log('أُرسلت', b.ref);
-    } catch (e) { console.log('فشل', b.ref, e.message); await mark(b.ref, 'فشل: ' + String(e.message).slice(0, 60)); }
+    } catch (e) { logFail(info, e.message); console.log('فشل', b.ref, e.message); await mark(b.ref, 'فشل: ' + String(e.message).slice(0, 60)); }
   }
 }
 
@@ -87,14 +200,16 @@ async function handleAuto() {
   const list = await getJson('auto');
   if (!Array.isArray(list)) return;
   for (const a of list) {
+    if (leaving) return;
     if (!a || !a.row || !a.text || !a.phone) continue;   // السكربت القديم يرجّع قائمة ثانية: نتجاهلها
+    const info = { phone: normPhone(a.phone), type: a.type || '', ref: a.ref || '', text: a.text };
     try {
       const id = await client.getNumberId(normPhone(a.phone));
-      if (!id) { await post({ action: 'automark', row: a.row, status: 'الرقم ليس على واتساب' }); continue; }
+      if (!id) { logFail(info, 'الرقم ليس على واتساب'); await post({ action: 'automark', row: a.row, status: 'الرقم ليس على واتساب' }); continue; }
       let media = null; try { media = await loadMedia(a.image); } catch (e) { console.log('تعذّر تحميل الصورة', e.message); }
-      if (media) await client.sendMessage(id._serialized, media, { caption: a.text }); else await client.sendMessage(id._serialized, a.text);
+      logSent(media ? await client.sendMessage(id._serialized, media, { caption: a.text }) : await client.sendMessage(id._serialized, a.text), info);
       await post({ action: 'automark', row: a.row, status: 'أُرسلت' }); console.log('رسالة تلقائية أُرسلت', a.row);
-    } catch (e) { console.log('فشل', a.row, e.message); await post({ action: 'automark', row: a.row, status: 'فشل: ' + String(e.message).slice(0, 60) }); }
+    } catch (e) { logFail(info, e.message); console.log('فشل', a.row, e.message); await post({ action: 'automark', row: a.row, status: 'فشل: ' + String(e.message).slice(0, 60) }); }
     await sleep(2000);
   }
 }
@@ -129,13 +244,15 @@ async function handleAds() {
     await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
     for (const c of todo) {
       await handleAuto(); await handleBookings();
+      if (leaving) { await post({ action: 'adstatus', row: ad.row, status: 'جاهز', progress: ok + ' من ' + all.length }); return; }   // يكمل الباقي بعد إعادة التشغيل
+      const text = ad.text.replace(/\{الاسم\}/g, c.name || '').trim() + (targeted ? '' : AD_FOOTER);   // رسائل البرامج بدون سطر الإيقاف
+      const info = { phone: c.phone, name: c.name || '', type: targeted ? 'رسالة برنامج' : 'إعلان', prog: ad.prog || '', text };
       try {
         const id = await client.getNumberId(c.phone);
-        if (!id) { bad++; fs.appendFileSync(log, c.phone + '\n'); continue; }
-        const text = ad.text.replace(/\{الاسم\}/g, c.name || '').trim() + (ad.phones && ad.phones.length ? '' : AD_FOOTER);   // رسائل البرامج بدون سطر الإيقاف
-        if (media) await client.sendMessage(id._serialized, media, { caption: text }); else await client.sendMessage(id._serialized, text);
+        if (!id) { bad++; logFail(info, 'الرقم ليس على واتساب'); fs.appendFileSync(log, c.phone + '\n'); continue; }
+        logSent(media ? await client.sendMessage(id._serialized, media, { caption: text }) : await client.sendMessage(id._serialized, text), info);
         ok++; fs.appendFileSync(log, c.phone + '\n');
-      } catch (e) { bad++; console.log('فشل', c.phone, e.message); }
+      } catch (e) { bad++; logFail(info, e.message); console.log('فشل', c.phone, e.message); }
       if ((ok + bad) % 10 === 0) await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
       await sleep((AD_GAP[0] + Math.random() * (AD_GAP[1] - AD_GAP[0])) * 1000);
     }
@@ -180,10 +297,10 @@ async function importChats() {
 }
 
 async function cycle() {
-  if (busy) return; busy = true;
+  if (busy || leaving || st.state !== 'ready') return; busy = true;
   try { await handleAuto(); await handleBookings(); await handleAds(); }
   catch (e) { console.log('خطأ:', e.message); } finally { busy = false; }
 }
 let started = false;   // إشارة الجاهزية قد تتكرر: نبدأ الفحص مرة واحدة فقط
-client.on('ready', () => { if (started) return; started = true; const me = client.info && client.info.wid && client.info.wid.user; if (me !== MY_NUMBER) console.log('تنبيه: الرقم المربوط (' + me + ') ليس رقم المؤسسة ' + MY_NUMBER); fs.mkdirSync(ADS_DIR, { recursive: true }); console.log('جاهز. يفحص الحجوزات والإعلانات كل', POLL_SECONDS, 'ثانية'); importChats().then(() => { cycle(); setInterval(cycle, POLL_SECONDS * 1000); }); });
+client.on('ready', () => { const n = client.info && client.info.wid && client.info.wid.user; setState({ state: 'ready', me: n || '', qr: '', code: '', msg: '' }); if (started) return; started = true; setTimeout(recheck, 30000); setInterval(recheck, 15 * 60e3); const me = client.info && client.info.wid && client.info.wid.user; if (me !== MY_NUMBER) console.log('تنبيه: الرقم المربوط (' + me + ') ليس رقم المؤسسة ' + MY_NUMBER); fs.mkdirSync(ADS_DIR, { recursive: true }); console.log('جاهز. يفحص الحجوزات والإعلانات كل', POLL_SECONDS, 'ثانية'); importChats().then(() => { cycle(); setInterval(cycle, POLL_SECONDS * 1000); }); });
 client.initialize();
