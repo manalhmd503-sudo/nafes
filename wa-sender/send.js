@@ -179,5 +179,6 @@ async function cycle() {
   try { await handleAuto(); await handleBookings(); await handleAds(); }
   catch (e) { console.log('خطأ:', e.message); } finally { busy = false; }
 }
-client.on('ready', () => { const me = client.info && client.info.wid && client.info.wid.user; if (me !== MY_NUMBER) console.log('تنبيه: الرقم المربوط (' + me + ') ليس رقم المؤسسة ' + MY_NUMBER); fs.mkdirSync(ADS_DIR, { recursive: true }); console.log('جاهز. يفحص الحجوزات والإعلانات كل', POLL_SECONDS, 'ثانية'); importChats().then(() => { cycle(); setInterval(cycle, POLL_SECONDS * 1000); }); });
+let started = false;   // إشارة الجاهزية قد تتكرر: نبدأ الفحص مرة واحدة فقط
+client.on('ready', () => { if (started) return; started = true; const me = client.info && client.info.wid && client.info.wid.user; if (me !== MY_NUMBER) console.log('تنبيه: الرقم المربوط (' + me + ') ليس رقم المؤسسة ' + MY_NUMBER); fs.mkdirSync(ADS_DIR, { recursive: true }); console.log('جاهز. يفحص الحجوزات والإعلانات كل', POLL_SECONDS, 'ثانية'); importChats().then(() => { cycle(); setInterval(cycle, POLL_SECONDS * 1000); }); });
 client.initialize();
