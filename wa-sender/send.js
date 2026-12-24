@@ -10,7 +10,7 @@ const MY_NUMBER = '966540440268'; // رقم المؤسسة: ينبّه البر�
 const ADS_DIR = 'ads';            // مجلد صور الإعلانات (بجانب هذا الملف)
 const AD_GAP = [6, 15];           // فاصل عشوائي بين رسائل الإعلان بالثواني (0,0 لإلغائه)
 const PROGRAM_MSGS = true;        // رسائل أولياء أمور برنامج محدد (من لوحة الإدارة): مفتوحة
-const ADS_ENABLED = false;        // الإعلان العام لكل العملاء: مقفول. لا يُفتح إلا بطلب صريح
+const ADS_ENABLED = true;         // الإعلان العام لكل العملاء: مفتوح (لوحة الإدارة ترسل تجربة على رقم الإدارة أولًا)
 const AD_FOOTER = '';              // نص يُضاف في آخر كل إعلان (فاضي حاليًا)
 // يحذف عمر الطالب من الاسم (مثال: «تركي – 11» تصير «تركي»)
 const cleanKids = (k) => String(k || '').split(/[،,\n]+/).map(s => s
@@ -82,7 +82,7 @@ async function sync() {
   const batch = Object.values(logQ).slice(0, 60); batch.forEach(x => delete logQ[x.id]);
   let ok = false;
   try {
-    const r = await within(fetch(HOOK, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'wasync', key: KEY, st: { ...st, last: lastCmd }, log: batch }) }), 40000);
+    const r = await within(fetch(HOOK, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'wasync', key: KEY, st: { ...st, last: lastCmd, bc: ADS_ENABLED }, log: batch }) }), 40000);
     const j = JSON.parse(await r.text()); ok = j && j.ok === 1;
     if (ok && j.cmd) runCmd(j.cmd).catch(e => console.log('أمر:', e.message));
   } catch (e) {}
