@@ -9,7 +9,8 @@ const POLL_SECONDS = 45;          // كل كم ثانية يفحص الشيت
 const MY_NUMBER = '966540440268'; // رقم المؤسسة: ينبّه البرنامج إذا الرقم المربوط غيره
 const ADS_DIR = 'ads';            // مجلد صور الإعلانات (بجانب هذا الملف)
 const AD_GAP = [6, 15];           // فاصل عشوائي بين رسائل الإعلان بالثواني (0,0 لإلغائه)
-const ADS_ENABLED = false;        // قفل الإعلانات: false = لا يُرسل أي إعلان أو رسالة جماعية (تأكيدات الحجز تعمل عادي)
+const PROGRAM_MSGS = true;        // رسائل أولياء أمور برنامج محدد (من لوحة الإدارة): مفتوحة
+const ADS_ENABLED = false;        // الإعلان العام لكل العملاء: مقفول. لا يُفتح إلا بطلب صريح
 const AD_FOOTER = '';              // نص يُضاف في آخر كل إعلان (فاضي حاليًا)
 // يحذف عمر الطالب من الاسم (مثال: «تركي – 11» تصير «تركي»)
 const cleanKids = (k) => String(k || '').split(/[،,\n]+/).map(s => s
@@ -100,8 +101,12 @@ async function handleAuto() {
 
 // الإعلانات: أضف صفًا في تبويب «الإعلانات» واكتب في خانة الحالة «جاهز». يُرسل لكل «العملاء» الفعّالين
 async function handleAds() {
-  if (!ADS_ENABLED) return;
+  if (!ADS_ENABLED && !PROGRAM_MSGS) return;
   for (const ad of await getJson('ads')) {
+    const targeted = Array.isArray(ad.phones) && ad.phones.length > 0;
+    // بدون أرقام محددة = إعلان لكل العملاء. نعلّم الصف بدل تركه «جاهز» حتى لا ينطلق فجأة إذا انفتح القفل
+    if (!targeted && !ADS_ENABLED) { await post({ action: 'adstatus', row: ad.row, status: 'لم يُرسل: الإعلان العام مقفول', progress: '' }); continue; }
+    if (targeted && !PROGRAM_MSGS) continue;
     // صورة مرفوعة من لوحة الإدارة (fs:معرّف) أو اسم ملف داخل مجلد الإعلانات
     let media = null;
     if (/^fs:[a-z0-9]{10,40}$/.test(ad.image || '')) {
