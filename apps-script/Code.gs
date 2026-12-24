@@ -311,6 +311,8 @@ function fsList_(col) {
 /* ---------- نصوص الرسائل ---------- */
 function settings_() { const s = fsDoc_('/settings/main'); return (s && s.data) || {}; }
 function tpl_(set, k) { const m = set.msg || {}; return String(m[k] || '').trim() || DEF_MSG[k]; }
+// صورة مرفوعة للرسالة من لوحة الإدارة، وإلا الصورة الافتراضية
+function mimg_(set, k, def) { const v = String((set.mimg || {})[k] || ''); return /^fs:[a-z0-9]{10,40}$/.test(v) ? v : (def || ''); }
 function fill_(t, v) { return String(t).replace(/\{([^{}]{1,20})\}/g, (a, k) => v[k] != null ? String(v[k]) : a).replace(/[ \t]+\n/g, '\n').trim(); }
 const sar_ = n => (Math.round(Number(n || 0) * 100) / 100).toLocaleString('en-US') + ' ر.س';
 const dayKey_ = ms => Utilities.formatDate(new Date(ms), TZ, 'yyyyMMdd');
@@ -411,7 +413,7 @@ function bookingMsg_(d) {
   const it = doc && (doc.data.items || []).filter(x => x && x.ref === d.ref)[0];
   if (!it) return false;
   const set = settings_(), paid = it.receipt === true || it.paid === 'credit';
-  return queue_(it.ref + '|book', it.phone, fill_(tpl_(set, paid ? 'bookPaid' : 'book'), vars_(it, set)), paid ? '' : QR_IMG, 'حجز', it.ref) || true;
+  return queue_(it.ref + '|book', it.phone, fill_(tpl_(set, paid ? 'bookPaid' : 'book'), vars_(it, set)), paid ? mimg_(set, 'bookPaid') : mimg_(set, 'book', QR_IMG), 'حجز', it.ref) || true;
 }
 
 /** تشتغل كل 15 دقيقة */
@@ -438,7 +440,7 @@ function autoJobs() {
             (it.lines || []).forEach(l => { if (progs[l.pid]) incs[l.pid] = (incs[l.pid] || 0) + (Number(l.count) || 0); });
           } else if (now >= at + 24 * HR) {
             const soon = due < at + 47 * HR;
-            queue_(it.ref + '|warn', it.phone, fill_(tpl_(set, 'warn'), vars_(it, set, { 'المهلة': soon ? 'قبل بداية البرنامج' : 'خلال 24 ساعة القادمة' })), QR_IMG, 'تنبيه التحويل', it.ref, keys);
+            queue_(it.ref + '|warn', it.phone, fill_(tpl_(set, 'warn'), vars_(it, set, { 'المهلة': soon ? 'قبل بداية البرنامج' : 'خلال 24 ساعة القادمة' })), mimg_(set, 'warn', QR_IMG), 'تنبيه التحويل', it.ref, keys);
           }
         }
         // 2) تذكير قبل البرنامج بيوم، وطلب التقييم بعد نهايته (للحجوزات المؤكدة)
@@ -446,10 +448,10 @@ function autoJobs() {
           const p = progs[l.pid]; if (!p) return;
           const one = Object.assign({}, it, { lines: [l] }), stu = stuNames_(it, l.pid);
           if (hour >= 16 && String(p.ds) === tomorrow)
-            queue_(it.ref + '|' + l.pid + '|remind', it.phone, fill_(tpl_(set, 'remind'), vars_(one, set, { 'الطالب': stu, 'الموعد': p.d || '', 'الوقت': hm_(p.t1), 'الموقع': p.loc || '' })), '', 'تذكير البرنامج', it.ref, keys);
+            queue_(it.ref + '|' + l.pid + '|remind', it.phone, fill_(tpl_(set, 'remind'), vars_(one, set, { 'الطالب': stu, 'الموعد': p.d || '', 'الوقت': hm_(p.t1), 'الموقع': p.loc || '' })), mimg_(set, 'remind'), 'تذكير البرنامج', it.ref, keys);
           const ek = progEndKey_(p), uidR = rated[doc.id] || {};
           if (hour >= 17 && /^\d{8}$/.test(ek) && today > ek && today <= dayKey_(Date.UTC(+ek.slice(0, 4), +ek.slice(4, 6) - 1, +ek.slice(6, 8), 9) + 3 * 24 * HR) && !uidR[l.pid])
-            queue_(it.ref + '|' + l.pid + '|rate', it.phone, fill_(tpl_(set, 'rate'), vars_(one, set, { 'الطالب': stu, 'الرابط': SITE + '/#rate-' + encodeURIComponent(l.pid) + linkKey_(it) })), '', 'طلب التقييم', it.ref, keys);
+            queue_(it.ref + '|' + l.pid + '|rate', it.phone, fill_(tpl_(set, 'rate'), vars_(one, set, { 'الطالب': stu, 'الرابط': SITE + '/#rate-' + encodeURIComponent(l.pid) + linkKey_(it) })), mimg_(set, 'rate'), 'طلب التقييم', it.ref, keys);
         });
       });
       if (cancels.length) {
@@ -457,7 +459,7 @@ function autoJobs() {
         Object.keys(incs).forEach(pid => { if (incs[pid] > 0) writes.push({ transform: { document: DOCS + 'programs/' + pid, fieldTransforms: [{ fieldPath: 'left', increment: { integerValue: String(incs[pid]) } }] } }); });
         try {
           fsFetch_(':commit', 'post', { writes: writes });
-          cancels.forEach(it => queue_(it.ref + '|cancel', it.phone, fill_(tpl_(set, 'cancel'), vars_(it, set)), '', 'إلغاء لعدم السداد', it.ref, keys));
+          cancels.forEach(it => queue_(it.ref + '|cancel', it.phone, fill_(tpl_(set, 'cancel'), vars_(it, set)), mimg_(set, 'cancel'), 'إلغاء لعدم السداد', it.ref, keys));
         } catch (e) { console.log('تعذّر إلغاء حجوزات ' + doc.id + ': ' + e.message); }   // غالبًا تعدّل الحجز بنفس اللحظة، تنعاد المحاولة بعد 15 دقيقة
       }
     });

@@ -613,6 +613,17 @@ const bcAct=(a,t)=>{const n=$("#bcN"),say=(c,x)=>{const m=$("#bcN");if(m){m.clas
  if(a==="test"){const e=testErr(bcText.trim());if(e)return say("no",e);t.disabled=true;t.textContent="جارٍ الإرسال…";testSend(bcText.trim(),bcFile,"تجربة قبل الإرسال للجميع").then(B=>{BC=B}).catch(err).finally(drawBc);return}
  if(a==="yes"){const x=bcLog();if(!BC||!BC.sure||!x||num(x.ack)<1||!bcOpen())return drawBc();t.disabled=true;t.textContent="جارٍ الإرسال…";const keep=BC;BC=null;
   queueMsg({text:bcText.trim(),file:bcFile,all:true,program:"جميع العملاء"}).then(()=>{bcText="";bcFile=null;if($("#bcT"))$("#bcT").value="";if($("#bcI"))$("#bcI").value="";if($("#bcP"))$("#bcP").innerHTML="";say("ok","✓ بدأ الإرسال لجميع العملاء. تابع وصولها في تبويب «وصول الرسائل».")}).catch(e=>{BC=keep;err(e)}).finally(drawBc)}};
+/* صورة مع كل رسالة تلقائية: تنحفظ في msgimg ومعرّفها في الإعدادات (mimg) */
+let MIMG={};const mimgCache={};
+const mimgHtml=k=>{const cur=k in MIMG?MIMG[k]:(SET.mimg||{})[k]||"",qr=k==="book"||k==="warn",src=/^data:/.test(cur)?cur:mimgCache[cur]||"";
+ if(cur&&!src)db&&db.doc("msgimg/"+cur.slice(3)).get().then(d=>{const v=d.exists?String(d.data().img||""):"";if(/^data:image\/(jpeg|png);base64,/.test(v)){mimgCache[cur]=v;drawMimg(k)}}).catch(()=>{});
+ return `${cur?`<div class="imgprev">${src?`<img src="${esc(src)}" alt="صورة الرسالة">`:'<small class="note">جارٍ تحميل الصورة…</small>'}</div>`:`<small class="note" style="margin:0">${qr?"تنرسل الآن مع باركود الحساب":"تنرسل بدون صورة"}</small>`}
+ <span class="acts"><label class="mini" for="mi_${k}" style="flex-direction:row">${cur?"تغيير الصورة":"إضافة صورة"}<input id="mi_${k}" data-mimg="${k}" type="file" accept="image/*" hidden></label>${cur?`<button class="mini del" type="button" data-mimgx="${k}">${qr?"حذفها والرجوع للباركود":"حذف الصورة"}</button>`:""}</span>${k in MIMG?`<small class="due">اضغط «حفظ الرسائل» لتطبيق التغيير</small>`:""}`};
+const mimgBox=k=>`<div class="mib" id="mib_${k}">${mimgHtml(k)}</div>`;
+const drawMimg=k=>{const el=$("#mib_"+k);if(el)el.innerHTML=mimgHtml(k)};
+document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.mimg;if(!k)return;const f=e.target.files[0];if(!f)return;shrinkMsgImg(f).then(d=>{MIMG[k]=d;drawMimg(k)}).catch(()=>toast("تعذّرت قراءة الصورة"))});
+document.addEventListener("click",e=>{const t=e.target.closest("[data-mimgx]");if(t){const k=t.dataset.mimgx;if((SET.mimg||{})[k])MIMG[k]="";else delete MIMG[k];drawMimg(k)}});
+const saveMimg=async()=>{const o={...(SET.mimg||{})};for(const k of Object.keys(MIMG)){const v=MIMG[k];if(!v){delete o[k];continue}const iid=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>"abcdefghijkmnpqrstuvwxyz23456789"[b%32]).join("");if(live)await db.doc("msgimg/"+iid).set({img:v,at:Date.now()});mimgCache["fs:"+iid]=v;o[k]="fs:"+iid}return o};
 const drawWa=()=>{
  return `<div class="panel" style="margin-bottom:14px"><h3>الاتصال</h3><div id="waConn">${waConnHtml()}</div></div><div class="two">
  <div class="panel"><h3>رسالة لجميع العملاء</h3>
@@ -636,7 +647,7 @@ const drawWa=()=>{
   <p class="note" style="text-align:start;margin:0">العدد الظاهر في الموقع = عدد المستفيدين الأساسي + المشاركين المؤكدين في كل برنامج جديد ينتهي. والتقييم الظاهر = التقييم الأساسي محسوبًا على عدد المستفيدين الأساسي، مدموجًا مع تقييمات أولياء الأمور الجديدة.</p>
     <button class="btn bl" id="saveSet" type="button">حفظ الإعدادات</button></form></div></div>
  <div class="panel"><h3>الرسائل التلقائية</h3><p class="note" style="text-align:start;margin:0 0 8px">تنرسل من واتساب المؤسسة بنفسها. الكلمات اللي بين { } تتعبّى تلقائيًا: {الطالب} {البرنامج} {الرقم} {المبلغ} {البنك} {المستفيد} {الحساب} {الآيبان} {الرابط} {المهلة} {الموعد} {الوقت} {الموقع}. والملخص اليومي يوصلك الساعة 10 مساءً.</p>
-  <div class="msgs">${MSGK.map(([k,l,h])=>`<label for="m_${k}"><span>${l} <small class="note" style="margin:0">${h}</small></span><textarea id="m_${k}" rows="7"></textarea><button class="mini" type="button" data-mdef="${k}">رجوع للنص الأصلي</button></label>`).join("")}</div>
+  <div class="msgs">${MSGK.map(([k,l,h])=>`<div class="msgc"><label for="m_${k}"><span>${l} <small class="note" style="margin:0">${h}</small></span><textarea id="m_${k}" rows="7"></textarea><button class="mini" type="button" data-mdef="${k}">رجوع للنص الأصلي</button></label>${mimgBox(k)}</div>`).join("")}</div>
   <button class="btn bl" id="saveMsg" type="button">حفظ الرسائل</button></div>`;
 };
 const drawCodes=()=>`<div class="two"><div class="panel"><h3>إضافة كود خصم</h3><form class="fm" id="cf" onsubmit="return false">
@@ -659,7 +670,7 @@ const drawAdmin=()=>{
  if(tab==="wa"){const B=(SET.bank&&(SET.bank.iban||SET.bank.acc))?SET.bank:DEF_SET.bank;$("#sBkN").value=B.name||"";$("#sBkH").value=B.holder||"";$("#sBkA").value=B.acc||"";$("#sBkI").value=B.iban||"";$("#sWa").value=SET.wa;$("#sAcc").value=SET.accept;$("#sAnn").value=SET.announce;$("#sBen").value=benTotal();$("#sRate").value=num(SET.rate);MSGK.forEach(([k])=>{const el=$("#m_"+k);if(el)el.value=String((SET.msg||{})[k]||"").trim()||DEF_MSG[k]})}
  if((keep==="bq"||keep==="wlQ"||keep==="bcT")&&$("#"+keep)){const i=$("#"+keep);i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 };
-const writeSet=async()=>{const s={rp:SET.rp||"",bank:{name:$("#sBkN").value.trim().slice(0,60),holder:$("#sBkH").value.trim().slice(0,80),acc:$("#sBkA").value.replace(/\s/g,"").slice(0,40),iban:$("#sBkI").value.replace(/\s/g,"").toUpperCase().slice(0,40)},ben:Math.max(0,Math.round(num($("#sBen").value))-benAuto()),rate:Math.min(5,Math.max(0,num($("#sRate").value))),wa:intl($("#sWa").value)||DEF_SET.wa,accept:$("#sAcc").value.slice(0,1000),announce:$("#sAnn").value.slice(0,1000),msg:Object.fromEntries(MSGK.map(([k])=>{const v=($("#m_"+k)&&$("#m_"+k).value||"").trim().slice(0,1500);return[k,v===DEF_MSG[k]?"":v]}))};SET=s;setWa();if(live){try{await db.doc("settings/main").set(s);toast("تم حفظ الإعدادات ✓")}catch(e){toast("تعذّر الحفظ")}}else toast("وضع العرض: لم تُحفظ")};
+const writeSet=async()=>{let mimg;try{mimg=await saveMimg()}catch(e){toast("تعذّر رفع الصورة، حاول مرة ثانية");return}const s={mimg,rp:SET.rp||"",bank:{name:$("#sBkN").value.trim().slice(0,60),holder:$("#sBkH").value.trim().slice(0,80),acc:$("#sBkA").value.replace(/\s/g,"").slice(0,40),iban:$("#sBkI").value.replace(/\s/g,"").toUpperCase().slice(0,40)},ben:Math.max(0,Math.round(num($("#sBen").value))-benAuto()),rate:Math.min(5,Math.max(0,num($("#sRate").value))),wa:intl($("#sWa").value)||DEF_SET.wa,accept:$("#sAcc").value.slice(0,1000),announce:$("#sAnn").value.slice(0,1000),msg:Object.fromEntries(MSGK.map(([k])=>{const v=($("#m_"+k)&&$("#m_"+k).value||"").trim().slice(0,1500);return[k,v===DEF_MSG[k]?"":v]}))};SET=s;setWa();if(live){try{await db.doc("settings/main").set(s);MIMG={};MSGK.forEach(([k])=>drawMimg(k));toast("تم حفظ الإعدادات ✓")}catch(e){toast("تعذّر الحفظ")}}else toast("وضع العرض: لم تُحفظ")};
 const setStatus=async(doc,i,st)=>{
  const items=(BK[doc]||[]).map(x=>({...x})),it=items[i];if(!it)return;
  const was=it.status||"new";if(was===st)return;it.status=st;
