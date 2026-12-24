@@ -328,11 +328,22 @@ function stuNames_(it, pid) {
   if (!n.length) n = String(it.kids || '').split(/\n|،/).map(x => x.split(/\s[–-]\s/)[0].trim()).filter(Boolean);
   return n.join(' و ') || String(it.name || '');
 }
+// بصمة الحجز (اسم الطالب + الجوال): نفس حساب الموقع تمامًا، تخلي رابط الرسالة يدخل ولي الأمر على حجزه مباشرة
+const nAr=t=>String(t||"").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/[«»"'()،,.\-–]/g," ").replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).toLowerCase().replace(/\s+/g," ").trim();
+const intlS_=ph=>{let d=String(ph||"").replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/\D/g,"");if(d.startsWith("00"))d=d.slice(2);if(d.startsWith("966"))d=d.slice(3).replace(/^0+/,"");else if(d.startsWith("05")&&d.length===10)d=d.slice(1);if(/^5\d{8}$/.test(d))d="966"+d;return d};
+function linkKey_(it) {
+  try {
+    const n = ((Array.isArray(it.students) ? it.students : []).map(x => String((x && x.name) || '').trim()).filter(Boolean))[0];
+    if (!n || !it.phone) return '';
+    const b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, nAr(n).replace(/ /g, '') + '|' + intlS_(it.phone) + '|nafes-v1', Utilities.Charset.UTF_8);
+    return '~' + b.map(x => ((x + 256) % 256).toString(16).padStart(2, '0')).join('');
+  } catch (e) { return ''; }
+}
 function vars_(it, set, extra) {
   const B = (set.bank && (set.bank.iban || set.bank.acc)) ? set.bank : DEF_BANK;
   const v = { 'الطالب': stuNames_(it), 'الرقم': it.ref, 'البرنامج': (it.lines || []).map(l => l.n).join('، '), 'المبلغ': sar_(it.pay != null ? it.pay : it.total),
     'البنك': B.name || '', 'المستفيد': B.holder || '', 'الحساب': B.acc || '', 'الآيبان': B.iban || '',
-    'الرابط': SITE + '/#pay-' + it.ref, 'المهلة': it.soon ? 'قبل بداية البرنامج' : 'خلال 24 ساعة' };
+    'الرابط': SITE + '/#pay-' + it.ref + linkKey_(it), 'المهلة': it.soon ? 'قبل بداية البرنامج' : 'خلال 24 ساعة' };
   Object.keys(extra || {}).forEach(k => v[k] = extra[k]);
   return v;
 }
@@ -438,7 +449,7 @@ function autoJobs() {
             queue_(it.ref + '|' + l.pid + '|remind', it.phone, fill_(tpl_(set, 'remind'), vars_(one, set, { 'الطالب': stu, 'الموعد': p.d || '', 'الوقت': hm_(p.t1), 'الموقع': p.loc || '' })), '', 'تذكير البرنامج', it.ref, keys);
           const ek = progEndKey_(p), uidR = rated[doc.id] || {};
           if (hour >= 17 && /^\d{8}$/.test(ek) && today > ek && today <= dayKey_(Date.UTC(+ek.slice(0, 4), +ek.slice(4, 6) - 1, +ek.slice(6, 8), 9) + 3 * 24 * HR) && !uidR[l.pid])
-            queue_(it.ref + '|' + l.pid + '|rate', it.phone, fill_(tpl_(set, 'rate'), vars_(one, set, { 'الطالب': stu, 'الرابط': SITE + '/#rate-' + encodeURIComponent(l.pid) })), '', 'طلب التقييم', it.ref, keys);
+            queue_(it.ref + '|' + l.pid + '|rate', it.phone, fill_(tpl_(set, 'rate'), vars_(one, set, { 'الطالب': stu, 'الرابط': SITE + '/#rate-' + encodeURIComponent(l.pid) + linkKey_(it) })), '', 'طلب التقييم', it.ref, keys);
         });
       });
       if (cancels.length) {

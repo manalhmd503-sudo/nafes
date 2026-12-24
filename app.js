@@ -159,7 +159,25 @@ const totals=()=>{const ids=Object.keys(cart);let sub=0,sib=0,count=0,ebd=0;for(
 const stuOf=b=>Array.isArray(b.students)&&b.students.length?b.students:String(b.kids||"").split(/\n|،/).map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.split(/\s[–-]\s/);return{name:m[0],age:(m[1]||"").replace(/\s*\(.*$/,"")}});
 const pill=s=>{const x=ST[s]||ST.new;return `<span class="pill" style="--c:${x[1]}">${x[0]}</span>`};
 const waitPay=b=>(b.status||"new")==="new"&&num(b.due)>0&&b.receipt!==true&&b.paid!=="credit";
-const mineHtml=()=>mine.length?`<h4 class="sub">حجوزاتي السابقة</h4>`+mine.slice().reverse().map(b=>`<div class="mine"><div><b dir="ltr">${esc(b.ref)}</b> · ${esc((b.lines||[]).map(l=>l.n).join("، "))}<small>${day(b.at)} · ${sar(b.total)}</small>${waitPay(b)?`<small class="due">حوّل الرسوم وأرفق الإيصال قبل ${esc(dueTxt(num(b.due)))}، وإلا يُلغى الحجز تلقائيًا</small><a class="mini ok" href="#pay-${esc(b.ref)}">إرفاق الإيصال</a>`:""}${b.unpaid?`<small class="due">أُلغي الحجز لعدم تحويل الرسوم</small>`:""}</div>${b.unpaid?`<span class="pill" style="--c:#d4483a">ملغي · لم يسدد</span>`:pill(b.status)}</div>`).join(""):"";
+/* حجوزاتي: كل حجز ينتظر التحويل فيه زر يفتح إرفاق الإيصال داخل الحجز نفسه */
+let PAYR="";
+const bankOf=()=>{const B=(SET.bank&&(SET.bank.iban||SET.bank.acc))?SET.bank:DEF_SET.bank;return{B,qr:B.qr===undefined?DEF_SET.bank.qr:B.qr}};
+const canPay=b=>(b.status||"new")==="new"&&b.receipt!==true&&b.paid!=="credit"&&!b.unpaid&&num(b.pay!=null?b.pay:b.total)>0;
+const payForm=b=>{const{B,qr}=bankOf();return `<div class="payin" id="payIn"><div class="pay-card"><div class="pay-top"><div><p>المبلغ المطلوب</p><b class="amt">${sar(b.pay!=null?b.pay:b.total)}</b><small>${esc([B.name,B.holder].filter(Boolean).join(" · "))}</small></div>${qr?`<img class="qr" src="${esc(qr)}" alt="باركود الحساب البنكي">`:""}</div>
+ <div class="bank">${bankRow("رقم الحساب",B.acc)}${bankRow("الآيبان",B.iban)}</div>
+ <label class="up" for="rcp2"><span id="rcT">اضغط هنا واختر صورة الإيصال أو ملف PDF</span><input id="rcp2" type="file" accept="image/*,application/pdf"><img id="rpv2" alt="" hidden></label></div>
+ ${num(b.due)?`<div class="due-box">آخر موعد للتحويل: ${esc(dueTxt(num(b.due)))}، وبعده يُلغى الحجز تلقائيًا.</div>`:""}<div class="msg no" id="rcM"></div><button class="btn" id="rcB" type="button" disabled>إرسال الإيصال</button></div>`};
+const mineRow=b=>{const open=PAYR===b.ref&&canPay(b);return `<div class="mine${PAYR===b.ref?" hot":""}" data-ref="${esc(b.ref)}"><div><b dir="ltr">${esc(b.ref)}</b> · ${esc((b.lines||[]).map(l=>l.n).join("، "))}<small>${day(b.at)} · ${sar(b.total)}</small>${b.receipt===true&&(b.status||"new")==="new"?`<small style="color:var(--mint)">وصلنا الإيصال ✓ بنراجعه ونأكد لكم</small>`:""}${waitPay(b)?`<small class="due">حوّل الرسوم وأرفق الإيصال قبل ${esc(dueTxt(num(b.due)))}، وإلا يُلغى الحجز تلقائيًا</small>`:""}${canPay(b)&&!open?`<button class="mini ok" type="button" data-pay="${esc(b.ref)}">إرفاق الإيصال</button>`:""}${b.unpaid?`<small class="due">أُلغي الحجز لعدم تحويل الرسوم</small>`:""}</div>${b.unpaid?`<span class="pill" style="--c:#d4483a">ملغي · لم يسدد</span>`:pill(b.status)}</div>${open?payForm(b):""}`};
+const mineHtml=()=>mine.length?`<h4 class="sub">حجوزاتي السابقة</h4>`+mine.slice().reverse().sort((a,b)=>(b.ref===PAYR)-(a.ref===PAYR)).map(mineRow).join(""):"";
+const drawMine=()=>{DMODE="mine";$("#dt").textContent="حجوزاتي";$("#items").innerHTML=mineHtml()||`<div class="empty">ما عندك حجوزات للحين</div>`;$("#foot").innerHTML=""};
+const showMine=ref=>{PAYR=ref||"";closeAll();drawMine();$("#drawer").classList.add("on");$("#ov").classList.add("on");$("#items").scrollTop=0};
+const sendReceipt=async()=>{const f=$("#rcp2").files[0],btn=$("#rcB"),ref=PAYR;if(!f)return;btn.disabled=true;btn.textContent="جارٍ الرفع…";$("#rcM").textContent="";
+ try{const img=await shrinkImg(f);await db.doc("receipts/"+uid+"_"+ref).set({uid,ref,img,at:Date.now()});
+  const cur=await db.doc("bookings/"+uid).get(),items=(cur.exists&&Array.isArray(cur.data().items)?cur.data().items:mine).map(x=>x.ref===ref?{...x,receipt:true,rcAt:Date.now()}:x);await db.doc("bookings/"+uid).set({items});mine=items;
+  drawMine();toast("وصلنا الإيصال ✓")}
+ catch(e){const b=$("#rcB");if(b){b.disabled=false;b.textContent="إرسال الإيصال"}if($("#rcM"))$("#rcM").textContent=e&&e.msg?e.msg:"تعذّر رفع الإيصال، تأكد من الإنترنت وحاول مرة ثانية."}};
+document.addEventListener("click",e=>{const t=e.target.closest("[data-pay]");if(t){e.preventDefault();showMine(t.dataset.pay);return}if(e.target.id==="rcB")sendReceipt()});
+document.addEventListener("change",e=>{if(e.target.id!=="rcp2")return;const f=e.target.files[0],im=$("#rpv2"),pdf=f&&isPdf(f);$("#rcB").disabled=!f;$("#rcM").textContent="";$("#rcT").textContent=f?(pdf?"الملف: "+f.name:"تمام، اضغط «إرسال الإيصال»"):"اضغط هنا واختر صورة الإيصال أو ملف PDF";im.hidden=!f||pdf;if(f&&!pdf)im.src=URL.createObjectURL(f)});
 let DMODE="cart";const softCart=()=>{if(!$("#drawer").classList.contains("on")||DMODE==="cart")drawCart()};
 const drawCart=()=>{DMODE="cart";
  const{ids,sub,sib,cdisc,code,tried,both,disc,vat,count}=totals();
@@ -171,9 +189,9 @@ const drawCart=()=>{DMODE="cart";
  <div class="row"><span>المجموع (${count} مشارك)</span><span>${sar(sub)}</span></div>${sib?`<div class="row" style="color:var(--mint)"><span>خصم الإخوة</span><span>− ${sar(sib)}</span></div>`:""}${cdisc?`<div class="row" style="color:var(--mint)"><span>كود ${esc(code)}</span><span>− ${sar(cdisc)}</span></div>`:""}<div class="row t"><span>الإجمالي</span><span>${sar(sub-disc+vat)}</span></div>
  <button class="btn" id="next">متابعة الحجز</button>`;
 };
-const openCart=()=>{drawCart();$("#drawer").classList.add("on");$("#ov").classList.add("on")};
+const openCart=()=>{PAYR="";drawCart();$("#drawer").classList.add("on");$("#ov").classList.add("on")};
 const closeAll=()=>["#drawer","#ov","#modal"].forEach(s=>$(s).classList.remove("on"));
-const openMine=()=>{DMODE="mine";$("#dt").textContent="حجوزاتي السابقة";$("#items").innerHTML=mineHtml().replace(/^<h4 class="sub">[^<]*<\/h4>/,"")||`<div class="empty">ما فيه حجوزات سابقة على هذا الجهاز<br><br><button class="btn bl" id="goShop">تصفّح البرامج</button></div>`;$("#foot").innerHTML="";$("#drawer").classList.add("on");$("#ov").classList.add("on")};
+const openMine=()=>{PAYR="";DMODE="mine";$("#dt").textContent="حجوزاتي السابقة";$("#items").innerHTML=mineHtml().replace(/^<h4 class="sub">[^<]*<\/h4>/,"")||`<div class="empty">ما فيه حجوزات سابقة على هذا الجهاز<br><br><button class="btn bl" id="goShop">تصفّح البرامج</button></div>`;$("#foot").innerHTML="";$("#drawer").classList.add("on");$("#ov").classList.add("on")};
 document.addEventListener("click",e=>{const m=e.target.closest("[data-mine]");if(m){e.preventDefault();openMine()}});
 $("#cartBtn").onclick=openCart;$("#closeCart").onclick=closeAll;$("#ov").onclick=closeAll;
 $("#favBtn").onclick=()=>{setF("fav","all");document.getElementById("programs").scrollIntoView()};
@@ -249,12 +267,16 @@ const drawPay=()=>{DMODE="pay";
  $("#dt").textContent="تحويل الرسوم";
  $("#items").innerHTML=`<div class="pay-card"><div class="pay-top"><div><p>${pay?"لتأكيد الحجز يرجى تحويل الرسوم":"المبلغ مدفوع من رصيدكم ✓"}</p><b class="amt">${sar(pay)}</b>${cu.used?`<small>الإجمالي ${sar(sub-disc)} · مخصوم من رصيدكم ${sar(cu.used)}</small>`:""}${has?`<small>${esc([B.name,B.holder].filter(Boolean).join(" · "))}</small>`:""}</div>${has&&qr?`<img class="qr" src="${esc(qr)}" alt="باركود الحساب البنكي">`:""}</div>
  ${has?`<div class="bank">${bankRow("رقم الحساب",B.acc)}${bankRow("الآيبان",B.iban)}</div>`:`<p class="note" style="text-align:start;margin:8px 0 0">بيانات الحساب البنكي تُضاف قريبًا. للاستفسار تواصل معنا على واتساب.</p>`}
- ${pay?`<label class="up" for="rcpt"><span>إذا حوّلت، أرفق صورة الإيصال هنا (أو لاحقًا من رابط الواتساب)</span><input id="rcpt" type="file" accept="image/*"><img id="rprev" alt="" hidden></label><div class="due-box">يرجى تحويل الرسوم ${dd.soon?"قبل بداية البرنامج":"خلال 24 ساعة"} وإرفاق الإيصال، وإذا لم يتم التحويل سيتم إلغاء الحجز تلقائيًا.</div>`:""}</div>
+ ${pay?`<label class="up" for="rcpt"><span>إذا حوّلت، أرفق صورة الإيصال هنا (أو لاحقًا من رابط الواتساب)</span><input id="rcpt" type="file" accept="image/*,application/pdf"><img id="rprev" alt="" hidden></label><div class="due-box">يرجى تحويل الرسوم ${dd.soon?"قبل بداية البرنامج":"خلال 24 ساعة"} وإرفاق الإيصال، وإذا لم يتم التحويل سيتم إلغاء الحجز تلقائيًا.</div>`:""}</div>
  <div class="msg no" id="pmsg2"></div>`;
  $("#foot").innerHTML=`<button class="btn" id="finalBook">تأكيد الحجز</button><button class="btn ln" id="backInfo">رجوع لتعديل المعلومات</button>`;
- if($("#rcpt"))$("#rcpt").onchange=()=>{const f=$("#rcpt").files[0];if(f){const u=URL.createObjectURL(f);$("#rprev").src=u;$("#rprev").hidden=false}};
+ if($("#rcpt"))$("#rcpt").onchange=()=>{const f=$("#rcpt").files[0];if(f&&!isPdf(f)){const u=URL.createObjectURL(f);$("#rprev").src=u;$("#rprev").hidden=false}else $("#rprev").hidden=true};
 };
-const shrinkImg=file=>new Promise((res,rej)=>{if(!/^image\//.test(file.type))return rej({msg:"أرفق صورة (JPG أو PNG)"});const img=new Image(),u=URL.createObjectURL(file);
+const isPdf=f=>f.type==="application/pdf"||/\.pdf$/i.test(f.name||"");
+let pdfLib=null;const PDFJS="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+const loadPdf=()=>pdfLib||(pdfLib=new Promise((res,rej)=>{const x=document.createElement("script");x.src=PDFJS+"pdf.min.js";x.onload=()=>{try{pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+"pdf.worker.min.js";res(pdfjsLib)}catch(e){rej(e)}};x.onerror=()=>{pdfLib=null;rej(0)};document.head.append(x)}));
+const pdfImg=async f=>{try{const L=await loadPdf(),d=await L.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise,pg=await d.getPage(1),v1=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(3,1400/Math.max(v1.width,v1.height))}),c=document.createElement("canvas");c.width=Math.round(v.width);c.height=Math.round(v.height);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:g,viewport:v}).promise;let q=.8,o=c.toDataURL("image/jpeg",q);while(o.length>700000&&q>.35){q-=.1;o=c.toDataURL("image/jpeg",q)}return o}catch(e){throw{msg:"تعذّر فتح ملف الـPDF، صوّر الإيصال من الشاشة وأرفق الصورة"}}};
+const shrinkImg=file=>isPdf(file)?pdfImg(file):new Promise((res,rej)=>{if(!/^image\//.test(file.type))return rej({msg:"أرفق صورة الإيصال أو ملف PDF"});const img=new Image(),u=URL.createObjectURL(file);
  img.onload=()=>{const k=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);let q=.72,d=c.toDataURL("image/jpeg",q);while(d.length>700000&&q>.35){q-=.1;d=c.toDataURL("image/jpeg",q)}res(d)};
  img.onerror=()=>{URL.revokeObjectURL(u);rej({msg:"تعذّرت قراءة الصورة"})};img.src=u});
 const confirmBooking=async btn=>{
@@ -275,7 +297,7 @@ const confirmBooking=async btn=>{
  try{setPrograms(RAW)}catch(e){}
  DMODE="done";$("#dt").textContent="تم تأكيد الحجز";
  const ok=document.createElement("div");ok.className="empty";
- ok.innerHTML=`<h3 style="color:var(--mint);font-size:26px">تم تأكيد الحجز ✓</h3><p>رقم الطلب</p><b class="amt" dir="ltr">${ref}</b>${item.due?`<div class="due-box"><b>تم إرسال حساب المؤسسة والمبلغ (${sar(pay)}) على الواتساب.</b><br>يرجى تحويل الرسوم ${dd.soon?"قبل بداية البرنامج":"خلال 24 ساعة"} وإرفاق الإيصال، وإذا لم يتم التحويل سيتم إلغاء الحجز تلقائيًا.</div><a class="btn bl" href="#pay-${esc(ref)}">إرفاق الإيصال الآن</a>`:`<p>${item.paid==="credit"?"المبلغ مدفوع من رصيدكم، ":"استلمنا إيصال التحويل، "}وأرسلنا لك رسالة الحجز على واتساب على رقم ولي الأمر.</p>`}<a class="btn wa-b" target="_blank" rel="noopener" href="${esc(waLink(SET.wa,"السلام عليكم، سجّلت حجز رقم "+ref+" وحوّلت الرسوم."))}">تواصل معنا على واتساب</a>`;
+ ok.innerHTML=`<h3 style="color:var(--mint);font-size:26px">تم تأكيد الحجز ✓</h3><p>رقم الطلب</p><b class="amt" dir="ltr">${ref}</b>${item.due?`<div class="due-box"><b>تم إرسال حساب المؤسسة والمبلغ (${sar(pay)}) على الواتساب.</b><br>يرجى تحويل الرسوم ${dd.soon?"قبل بداية البرنامج":"خلال 24 ساعة"} وإرفاق الإيصال، وإذا لم يتم التحويل سيتم إلغاء الحجز تلقائيًا.</div><button class="btn bl" type="button" data-pay="${esc(ref)}">إرفاق الإيصال الآن</button>`:`<p>${item.paid==="credit"?"المبلغ مدفوع من رصيدكم، ":"استلمنا إيصال التحويل، "}وأرسلنا لك رسالة الحجز على واتساب على رقم ولي الأمر.</p>`}<a class="btn wa-b" target="_blank" rel="noopener" href="${esc(waLink(SET.wa,"السلام عليكم، سجّلت حجز رقم "+ref+" وحوّلت الرسوم."))}">تواصل معنا على واتساب</a>`;
  $("#items").replaceChildren(ok);$("#foot").innerHTML="";cart={};coupon=null;STU=[];BK_INFO={};S("nf_cart",cart);$("#cartN").textContent=0;$("#cartN2").textContent=0;
 };
 const startBooking=(id,n=1)=>{const p=byId(id);if(!p||p.ended||p.left<=0)return;if(!cart[id])cart[id]=Math.min(p.left,n);else if(n>cart[id])cart[id]=Math.min(p.left,n);S("nf_cart",cart);
@@ -808,30 +830,24 @@ const openRate=p=>{
 
 /* ===== روابط الواتساب: إرفاق الإيصال #pay-NF-12345 والتقييم #rate-<برنامج> ===== */
 let HASHQ=null;
-const checkHash=()=>{const h=decodeURIComponent(location.hash||"");const m=/^#(pay|rate)-(.{1,60})$/.exec(h);if(m)HASHQ={k:m[1],v:m[2]};
- if(!HASHQ||!live||!mineLoaded||isAdmin)return;const q=HASHQ;HASHQ=null;try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
- if(q.k==="pay")openPay(q.v);else openRateLink(q.v)};
+let bkLoaded=false;
+const checkHash=()=>{let h="";try{h=decodeURIComponent(location.hash||"")}catch(e){}const m=/^#(pay|rate)-(.{1,60}?)(?:~([0-9a-f]{64}))?$/.exec(h);if(m)HASHQ={k:m[1],v:m[2].trim(),h:m[3]||""};
+ if(!HASHQ||!live||!mineLoaded||(isAdmin&&!bkLoaded))return;const q=HASHQ;HASHQ=null;try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+ const go=()=>q.k==="pay"?openPay(q.v):openRateLink(q.v);
+ const has=q.k==="pay"?mine.some(b=>b.ref===q.v):mine.some(b=>(b.lines||[]).some(l=>String(l.pid)===q.v));
+ // الرابط المرسل لولي الأمر فيه بصمة حجزه: يدخل على حجوزاته مباشرة من أي متصفح بدون كتابة بيانات
+ if(!has&&!isAdmin&&q.h&&window.NAFES_FB&&NAFES_FB.linkByHash){NAFES_FB.linkByHash(q.h).then(o=>o?useOwner(o):null).then(go).catch(go);return}
+ go()};
+const useOwner=async o=>{uid=o;MYR=RRAW[o]||{};subCred();const s=await db.doc("bookings/"+o).get();mine=s.exists&&Array.isArray(s.data().items)?s.data().items:[];subMine()};
 const mbox=html=>{closeAll();$("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="in" style="grid-column:1/-1">${html}</div>`;$("#modal").classList.add("on");$("#ov").classList.add("on");$("#mx").onclick=closeAll};
 // إذا فتح الرابط من جهاز ثاني: يكتب اسم الطالب الثلاثي وجواله ونربطه بحسابه
 const askLink=(title,retry)=>{mbox(`<h3>${title}</h3><p style="margin:0">عشان نوصل لتسجيلكم، اكتبوا اسم المشارك ورقم الجوال اللي سجلتوا فيه.</p><form class="fm" onsubmit="return false"><label for="lkN">اسم المشارك<input id="lkN" autocomplete="off"></label><label for="lkP">رقم الجوال<input id="lkP" inputmode="tel" dir="ltr" style="text-align:right" placeholder="05xxxxxxxx"></label><div class="msg no" id="lkM"></div><button class="btn bl" id="lkB" type="button">متابعة</button></form>`);
  $("#lkB").onclick=async()=>{const b=$("#lkB"),n=$("#lkN").value.trim(),ph=$("#lkP").value;if(n.split(/\s+/).length<2||!/^\d{10,15}$/.test(intl(ph))){$("#lkM").textContent="اكتب الاسم ورقم الجوال صح";return}
   b.disabled=true;try{const o=(await NAFES_FB.linkByHash(await stuHash(n,ph)))||(await NAFES_FB.linkByHash(await phHash(ph)));if(!o){b.disabled=false;$("#lkM").textContent="ما لقينا تسجيل بهذا الاسم والرقم. تأكد منها أو تواصل معنا على واتساب.";return}
-   uid=o;MYR=RRAW[o]||{};subCred();const s=await db.doc("bookings/"+o).get();mine=s.exists&&Array.isArray(s.data().items)?s.data().items:[];subMine();retry()}catch(e){b.disabled=false;$("#lkM").textContent="تعذّر الربط، حاول مرة ثانية."}}};
-const openPay=ref=>{const b=mine.find(x=>x.ref===ref);if(!b)return askLink("إرفاق إيصال التحويل",()=>openPay(ref));
- if(b.unpaid||OFF(b.status))return mbox(`<h3>الحجز <span dir="ltr">${esc(ref)}</span></h3><p class="msg no">${b.unpaid?"أُلغي هذا الحجز لعدم تحويل الرسوم.":"هذا الحجز ملغي."} إذا تبون تسجلون من جديد تقدرون من الموقع، أو تواصلوا معنا.</p><a class="btn wa-b" target="_blank" rel="noopener" href="${esc(waLink(SET.wa,"السلام عليكم، بخصوص الحجز رقم "+ref))}">تواصل معنا على واتساب</a>`);
- if(b.receipt===true||b.paid==="credit")return mbox(`<h3>الحجز <span dir="ltr">${esc(ref)}</span></h3><p class="msg">${b.paid==="credit"?"المبلغ مدفوع من رصيدكم ✓":"استلمنا إيصال التحويل ✓"} ${b.status==="accepted"?"والحجز مؤكد.":"وبنراجعه ونأكد لكم."}</p>`);
- const B=(SET.bank&&(SET.bank.iban||SET.bank.acc))?SET.bank:DEF_SET.bank,qr=B.qr===undefined?DEF_SET.bank.qr:B.qr;
- mbox(`<h3>إرفاق إيصال التحويل</h3><p style="margin:0">الحجز <b dir="ltr">${esc(ref)}</b> · ${esc((b.lines||[]).map(l=>l.n).join("، "))}</p>
- <div class="pay-card"><div class="pay-top"><div><p>المبلغ المطلوب</p><b class="amt">${sar(b.pay!=null?b.pay:b.total)}</b><small>${esc([B.name,B.holder].filter(Boolean).join(" · "))}</small></div>${qr?`<img class="qr" src="${esc(qr)}" alt="باركود الحساب البنكي">`:""}</div>
- <div class="bank">${bankRow("رقم الحساب",B.acc)}${bankRow("الآيبان",B.iban)}</div>
- <label class="up" for="rcp2"><span>أرفق صورة الإيصال هنا</span><input id="rcp2" type="file" accept="image/*"><img id="rpv2" alt="" hidden></label></div>
- ${num(b.due)?`<div class="due-box">آخر موعد للتحويل: ${esc(dueTxt(num(b.due)))}، وبعده يُلغى الحجز تلقائيًا.</div>`:""}<div class="msg no" id="rcM"></div><button class="btn" id="rcB" disabled>إرسال الإيصال</button>`);
- $("#rcp2").onchange=()=>{const f=$("#rcp2").files[0];$("#rcB").disabled=!f;if(f){$("#rpv2").src=URL.createObjectURL(f);$("#rpv2").hidden=false}};
- $("#rcB").onclick=async()=>{const f=$("#rcp2").files[0],btn=$("#rcB");if(!f)return;btn.disabled=true;btn.textContent="جارٍ الرفع…";
-  try{const img=await shrinkImg(f);await db.doc("receipts/"+uid+"_"+ref).set({uid,ref,img,at:Date.now()});
-   const cur=await db.doc("bookings/"+uid).get(),items=(cur.exists&&Array.isArray(cur.data().items)?cur.data().items:mine).map(x=>x.ref===ref?{...x,receipt:true,rcAt:Date.now()}:x);await db.doc("bookings/"+uid).set({items});mine=items;
-   mbox(`<h3 style="color:var(--mint)">وصلنا الإيصال ✓</h3><p>شكرًا لكم، بنراجع التحويل ونأكد الحجز <b dir="ltr">${esc(ref)}</b>.</p>`)}
-  catch(e){btn.disabled=false;btn.textContent="إرسال الإيصال";$("#rcM").textContent=e&&e.msg?e.msg:"تعذّر رفع الإيصال، حاول مرة ثانية."}}};
+   await useOwner(o);retry()}catch(e){b.disabled=false;$("#lkM").textContent="تعذّر الربط، حاول مرة ثانية."}}};
+const openPay=ref=>{if(mine.some(x=>x.ref===ref))return showMine(ref);
+ if(isAdmin){tab="bookings";bq=ref;bs="all";if(location.hash!=="#admin")location.hash="#admin";else route();return}   // جهاز الإدارة: يفتح الحجز في لوحة التحكم
+ askLink("إرفاق إيصال التحويل",()=>showMine(ref))};
 const rateBar=()=>{const el=$("#rateBar");if(!el)return;if(isAdmin){el.hidden=true;return}const lim=+String(rKey(Date.now()-90*864e5));
  const p=null;void lim;
  if(!p||MYR[p.id]||L("nf_rbx","")===p.id){el.hidden=true;return}
@@ -974,7 +990,7 @@ $("#admin").addEventListener("change",e=>{const id=e.target.id;if(id==="ffMode")
  document.addEventListener("click",e=>{if(!e.target.closest("#mnav,#menuBtn"))setM(false)});}
 
 /* ===== routing ===== */
-const route=()=>{if(/^#(pay|rate)-/.test(location.hash)){checkHash();return}const adm=location.hash==="#admin";document.body.classList.toggle("adm",adm);if(adm){closeAll();window.scrollTo(0,0);drawAdmin()}};
+const route=()=>{if(/^#(pay|rate)-/.test(location.hash)){if(document.body.classList.contains("adm"))document.body.classList.remove("adm");checkHash();return}const adm=location.hash==="#admin";document.body.classList.toggle("adm",adm);if(adm){closeAll();window.scrollTo(0,0);drawAdmin()}};
 window.addEventListener("hashchange",route);
 
 /* ===== boot: local demo first, then live data ===== */
@@ -1009,7 +1025,7 @@ setPrograms([]);$("#loadNote").textContent="جارٍ تحميل البرامج�
  if(isAdmin){db.collection("credit").onSnapshot(s=>{CREDS={};s.docs.forEach(x=>{CREDS[x.id]=x.data()||{}})},()=>{});db.collection("stats").where(firebase.firestore.FieldPath.documentId(),">=",rKey(Date.now()-60*864e5)).onSnapshot(s=>{STATS={};s.docs.forEach(x=>{STATS[x.id]=x.data()||{}});if(tab==="overview"&&!$("#modal").classList.contains("on"))drawAdmin()},e=>console.warn("stats",e))}
  if(isAdmin){db.collection("finance").onSnapshot(s=>{FIN=s.docs.map(x=>({...x.data(),id:x.id}));if(tab==="fin"&&!$("#modal").classList.contains("on"))drawAdmin()},()=>{});try{ASSETS=await c.use("assets")}catch(e){}try{DL=await c.use("downloads")}catch(e){}}
  if(isAdmin)subWa();
- if(isAdmin)db.collection("bookings").onSnapshot(s=>{BK={};s.docs.forEach(x=>{BK[x.id]=x.data().items||[]});drawAdmin()},()=>{});
+ if(isAdmin)db.collection("bookings").onSnapshot(s=>{BK={};s.docs.forEach(x=>{BK[x.id]=x.data().items||[]});bkLoaded=true;drawAdmin();checkHash()},()=>{});
  drawAdmin();
 })();
 }
