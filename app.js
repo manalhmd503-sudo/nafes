@@ -548,20 +548,20 @@ document.addEventListener("click",e=>{const f=e.target.closest("[data-wlf]");if(
 let bcText="",bcFile=null,bcPh="",BC=null;
 const testLog=B=>B&&WLOG.find(x=>intl(x.phone||"")===B.phone&&/^تجربة/.test(x.prog||"")&&!B.seen.has(x.id));
 const bcLog=()=>testLog(BC);
-const testLine=x=>{const a=x?num(x.ack):null,bad=a!==null&&a<0,ok=a!==null&&a>=1;return{bad,ok,line:bad?`ما انرسلت التجربة: ${esc(x.err||"رفضها واتساب")}`:a>=2?"✓ وصلت التجربة لجوالك. راجع النص والصورة.":ok?"انرسلت التجربة، راجع جوالك.":"جارٍ إرسال التجربة لرقمك… عادة أقل من دقيقتين."}};
+const testLine=x=>{const a=x?num(x.ack):null,bad=a!==null&&a<0,ok=a!==null&&a>=1;return{bad,ok,line:bad?`ما انرسلت التجربة: ${esc(x.err||"رفضها واتساب")}`:a>=2?"✓ وصلت التجربة لجوالك. التنسيق والنص والصورة مناسبين؟":ok?"انرسلت التجربة. وصلتك؟ والتنسيق والنص والصورة مناسبين؟":"جارٍ إرسال التجربة لرقمك… عادة أقل من دقيقتين."}};
 const testErr=(text)=>!text?"اكتب الرسالة أولًا":!/^9665\d{8}$/.test(intl(bcPh))?"اكتب رقمك للتجربة (05xxxxxxxx)":waStale()||WST.state!=="ready"?"الواتساب غير متصل الآن. شف الاتصال في الإعدادات والرسائل.":"";
 const testSend=async(text,file,program)=>{const ph=intl(bcPh);db.doc("wa/cfg").set({test:ph}).catch(()=>{});const seen=new Set(WLOG.map(x=>x.id));await queueMsg({text,file,phones:[ph],program});return{phone:ph,seen,sure:false}};
 /* رسالة برنامج واحد: نفس الشرط، تجربة على رقم الإدارة قبل كل رسالة */
 let PM=null;
 const pmHtml=id=>{const n=phonesOf(progRows(id)).length,r=rawById(id);
  if(!PM||PM.pid!==id)return `<button class="btn" data-pm="test" data-pid="${esc(id)}" type="button">1. أرسل تجربة على رقمي أولًا</button>`;
- const T=testLine(testLog(PM)),B=(a,l,c)=>`<button class="btn${c||""}" data-pm="${a}" data-pid="${esc(id)}" type="button">${l}</button>`,again=B("reset",T.ok||T.bad?"إعادة التجربة":"إلغاء"," ln");
- return PM.sure?`<div class="bcconf"><b>متأكد؟ بترسل لـ ${n} ولي أمر في «${esc(r?r.n:"")}»، وما تقدر تسحبها بعدين.</b><div class="pbtns">${B("yes","نعم، أرسل")}${B("back","تراجع"," ln")}</div></div>`:`<div class="bcconf"><b>${T.line}</b><div class="pbtns">${T.ok?B("sure","2. أرسل لـ "+n+" ولي أمر"):""}${again}</div></div>`};
+ const T=testLine(testLog(PM)),B=(a,l,c)=>`<button class="btn${c||""}" data-pm="${a}" data-pid="${esc(id)}" type="button">${l}</button>`,again=B("reset",T.ok?"لا، بعدّل":T.bad?"إعادة التجربة":"إلغاء"," ln");
+ return PM.sure?`<div class="bcconf"><b>تم اعتماد التنسيق ✓ أرسلها الحين لـ ${n} ولي أمر في «${esc(r?r.n:"")}»؟</b><p class="note" style="text-align:start;margin:6px 0 0">ما تقدر تسحبها بعد الإرسال.</p><div class="pbtns">${B("yes","نعم، أرسل")}${B("back","تراجع"," ln")}</div></div>`:`<div class="bcconf"><b>${T.line}</b><div class="pbtns">${T.ok?B("sure","✓ نعم، مناسب"):""}${again}</div></div>`};
 const drawPm=()=>{const el=$("#pmBox");if(el)el.innerHTML=pmHtml(el.dataset.pid)};
 const pmEdited=()=>{if(PM){PM=null;drawPm();const n=$("#pmN");if(n){n.className="note";n.textContent="عدّلت الرسالة، أرسل تجربة جديدة."}}};
 const pmAct=(a,t)=>{const id=t.dataset.pid,r=rawById(id),text=($("#pmT").value||"").trim(),file=$("#pmI")&&$("#pmI").files[0]||null,say=(c,x)=>{const m=$("#pmN");if(m){m.className=c;m.textContent=x}},err=e=>say("msg no",e.message==="login"?"سجّل دخول الإدارة أولًا":"تعذّر الإرسال، حاول مرة ثانية.");
  say("note","");
- if(a==="reset"){PM=null;drawPm();return}
+ if(a==="reset"){PM=null;drawPm();if($("#pmT"))$("#pmT").focus();return}
  if(a==="sure"||a==="back"){if(PM){PM.sure=a==="sure";drawPm()}return}
  if(a==="test"){const e=testErr(text);if(e)return say("msg no",e);t.disabled=true;t.textContent="جارٍ الإرسال…";testSend(text,file,"تجربة: "+(r?r.n:"")).then(B=>{PM={...B,pid:id}}).catch(err).finally(drawPm);return}
  if(a==="yes"){const x=testLog(PM),ph=phonesOf(progRows(id));if(!PM||!PM.sure||!x||num(x.ack)<1||!ph.length)return drawPm();t.disabled=true;t.textContent="جارٍ الإرسال…";const keep=PM;PM=null;
@@ -570,16 +570,16 @@ const bcOpen=()=>!waStale()&&WST.bc===true;
 const bcHtml=()=>{
  if(!BC)return `<button class="btn" id="bcTest" type="button">1. أرسل تجربة على رقمي أولًا</button>`;
  const {bad,ok,line}=testLine(bcLog());
- const again='<button class="btn ln" data-bc="reset" type="button">'+(ok||bad?"إعادة التجربة":"إلغاء")+'</button>';
+ const again='<button class="btn ln" data-bc="reset" type="button">'+(ok?"لا، بعدّل":bad?"إعادة التجربة":"إلغاء")+'</button>';
  if(!ok)return `<div class="bcconf"><b>${line}</b><div class="pbtns">${again}</div></div>`;
  if(!bcOpen())return `<div class="bcconf"><b>${line}</b><p class="note" style="text-align:start;margin:6px 0 0">الإرسال للجميع ينفتح بعد تحديث البرنامج على السيرفر وهو متصل.</p><div class="pbtns">${again}</div></div>`;
- return BC.sure?`<div class="bcconf"><b>متأكد؟ بترسل لكل العملاء (أكثر من 350 رقم)، وما تقدر تسحبها بعدين.</b><p class="note" style="text-align:start;margin:6px 0 0">تنرسل وحدة وحدة، وتاخذ تقريبًا ساعة وربع.</p><div class="pbtns"><button class="btn" data-bc="yes" type="button">نعم، أرسل</button><button class="btn ln" data-bc="back" type="button">تراجع</button></div></div>`
- :`<div class="bcconf"><b>${line}</b><div class="pbtns"><button class="btn" data-bc="sure" type="button">2. أرسل للجميع</button>${again}</div></div>`};
+ return BC.sure?`<div class="bcconf"><b>تم اعتماد التنسيق ✓ أرسلها الحين لكل العملاء (أكثر من 350 رقم)؟</b><p class="note" style="text-align:start;margin:6px 0 0">ما تقدر تسحبها بعد الإرسال. تنرسل وحدة وحدة، وتاخذ تقريبًا ساعة وربع.</p><div class="pbtns"><button class="btn" data-bc="yes" type="button">نعم، أرسل</button><button class="btn ln" data-bc="back" type="button">تراجع</button></div></div>`
+ :`<div class="bcconf"><b>${line}</b><div class="pbtns"><button class="btn" data-bc="sure" type="button">✓ نعم، مناسب</button>${again}</div></div>`};
 const drawBc=()=>{const el=$("#bcBox");if(el)el.innerHTML=bcHtml()};
 const bcEdited=()=>{if(BC){BC=null;drawBc();const n=$("#bcN");if(n){n.className="msg";n.textContent="عدّلت الرسالة، أرسل تجربة جديدة."}}};
 const bcAct=(a,t)=>{const n=$("#bcN"),say=(c,x)=>{const m=$("#bcN");if(m){m.className="msg "+c;m.textContent=x}};if(n){n.className="msg";n.textContent=""}
  const err=e=>say("no",e.message==="login"?"سجّل دخول الإدارة أولًا":"تعذّر الإرسال، حاول مرة ثانية.");
- if(a==="reset"){BC=null;drawBc();return}
+ if(a==="reset"){BC=null;drawBc();if($("#bcT"))$("#bcT").focus();return}
  if(a==="sure"||a==="back"){if(BC){BC.sure=a==="sure";drawBc()}return}
  if(a==="test"){const e=testErr(bcText.trim());if(e)return say("no",e);t.disabled=true;t.textContent="جارٍ الإرسال…";testSend(bcText.trim(),bcFile,"تجربة قبل الإرسال للجميع").then(B=>{BC=B}).catch(err).finally(drawBc);return}
  if(a==="yes"){const x=bcLog();if(!BC||!BC.sure||!x||num(x.ack)<1||!bcOpen())return drawBc();t.disabled=true;t.textContent="جارٍ الإرسال…";const keep=BC;BC=null;
