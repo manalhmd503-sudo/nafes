@@ -82,7 +82,7 @@ async function sync() {
   const batch = Object.values(logQ).slice(0, 60); batch.forEach(x => delete logQ[x.id]);
   let ok = false;
   try {
-    const r = await within(fetch(HOOK, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'wasync', key: KEY, st: { ...st, last: lastCmd, bc: ADS_ENABLED }, log: batch }) }), 40000);
+    const r = await within(fetch(HOOK, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'wasync', key: KEY, st: { ...st, last: lastCmd, bc: ADS_ENABLED, ver: VER }, log: batch }) }), 40000);
     const j = JSON.parse(await r.text()); ok = j && j.ok === 1;
     if (ok && j.cmd) runCmd(j.cmd).catch(e => console.log('أمر:', e.message));
   } catch (e) {}
@@ -92,6 +92,23 @@ async function sync() {
   if (again) { again = false; return sync(); }
 }
 const dropSession = () => { try { fs.rmSync('.wwebjs_auth/session-nafes2', { recursive: true, force: true }); } catch (e) {} };
+const sha = (b) => require('crypto').createHash('sha256').update(b).digest('hex').slice(0, 16);
+const VER = sha(fs.readFileSync(__filename));
+const SRC = 'https://raw.githubusercontent.com/manalhmd503-sudo/nafes/main/wa-sender/send.js';
+// ينزّل آخر نسخة من مستودع الموقع، ويتأكد إنها نفس اللي وافقت عليها الإدارة وإنها سليمة، ويحتفظ بالسابقة
+async function update(want) {
+  const r = await within(fetch(SRC + '?t=' + Date.now(), { cache: 'no-store' }), 30000), b = Buffer.from(await r.arrayBuffer());
+  if (!r.ok || b.length < 5000) throw new Error('تعذّر تنزيل التحديث');
+  const v = sha(b); if (v === VER) return false;
+  if (!/^[0-9a-f]{16}$/.test(want || '') || v !== want) throw new Error('نسخة التحديث تغيّرت، حدّث الصفحة وحاول بعد 5 دقائق');
+  fs.writeFileSync('send.new.js', b);
+  const t = require('child_process').spawnSync(process.execPath, ['--check', 'send.new.js'], { timeout: 20000 });
+  if (t.status !== 0) { fs.unlinkSync('send.new.js'); throw new Error('ملف التحديث فيه خطأ، ما تغيّر شي'); }
+  fs.copyFileSync(__filename, 'send.prev.js'); staged = true; fs.writeFileSync('update.json', '{"tries":0}'); fs.renameSync('send.new.js', 'send.js');
+  return true;
+}
+let staged = false;   // تحديث نزل وينتظر التشغيل: لا نمسح علامته
+const updateOk = () => { if (staged) return; try { if (fs.existsSync('update.json')) fs.unlinkSync('update.json'); } catch (e) {} };
 let leaving = false;
 const bye = async (msg, state) => {
   if (leaving) return; leaving = true; console.log(msg);
@@ -108,6 +125,10 @@ async function runCmd(c) {
   console.log('أمر من لوحة الإدارة:', c.act);
   fast = Date.now() + 15 * 60e3;
   if (c.act === 'wake') return;   // صفحة الاتصال مفتوحة: حدّث الباركود أول بأول
+  if (c.act === 'update') {
+    try { if (await update(c.ver)) return bye('تحديث البرنامج'); return setState({ msg: 'البرنامج على آخر نسخة' }); }
+    catch (e) { return setState({ msg: String(e.message).slice(0, 120) }); }
+  }
   if (c.act === 'restart') return bye('إعادة تشغيل من لوحة الإدارة');
   if (c.act === 'relink') {
     if (st.state === 'ready') await within(client.logout(), 20000).catch(() => {});
@@ -139,6 +160,7 @@ client.on('qr', q => {
   if (st.state === 'pair' && Date.now() - st.since < 170e3) return;   // رمز الربط معروض، ما نغطيه
   const Q = require('qrcode-terminal/vendor/QRCode'), L = require('qrcode-terminal/vendor/QRCode/QRErrorCorrectLevel'), c = new Q(-1, L.L);
   c.addData(q); c.make();
+  updateOk();
   const o = { state: 'qr', code: '', msg: '', qrn: c.getModuleCount(), qr: c.modules.map(r => r.map(x => x ? 1 : 0).join('')).join('') };
   if (Date.now() < fast || st.state !== 'qr') setState(o); else Object.assign(st, o);
 });
@@ -309,5 +331,5 @@ async function cycle() {
   catch (e) { console.log('خطأ:', e.message); } finally { busy = false; }
 }
 let started = false;   // إشارة الجاهزية قد تتكرر: نبدأ الفحص مرة واحدة فقط
-client.on('ready', () => { const n = client.info && client.info.wid && client.info.wid.user; setState({ state: 'ready', me: n || '', qr: '', code: '', msg: '' }); if (started) return; started = true; setTimeout(recheck, 30000); setInterval(recheck, 15 * 60e3); const me = client.info && client.info.wid && client.info.wid.user; if (me !== MY_NUMBER) console.log('تنبيه: الرقم المربوط (' + me + ') ليس رقم المؤسسة ' + MY_NUMBER); fs.mkdirSync(ADS_DIR, { recursive: true }); console.log('جاهز. يفحص الحجوزات والإعلانات كل', POLL_SECONDS, 'ثانية'); importChats().then(() => { cycle(); setInterval(cycle, POLL_SECONDS * 1000); }); });
+client.on('ready', () => { const n = client.info && client.info.wid && client.info.wid.user; setState({ state: 'ready', me: n || '', qr: '', code: '', msg: '' }); updateOk(); if (started) return; started = true; setTimeout(recheck, 30000); setInterval(recheck, 15 * 60e3); const me = client.info && client.info.wid && client.info.wid.user; if (me !== MY_NUMBER) console.log('تنبيه: الرقم المربوط (' + me + ') ليس رقم المؤسسة ' + MY_NUMBER); fs.mkdirSync(ADS_DIR, { recursive: true }); console.log('جاهز. يفحص الحجوزات والإعلانات كل', POLL_SECONDS, 'ثانية'); importChats().then(() => { cycle(); setInterval(cycle, POLL_SECONDS * 1000); }); });
 client.initialize();

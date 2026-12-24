@@ -21,6 +21,7 @@ echo "== 2/4 user + files"
 id nafeswa >/dev/null 2>&1 || useradd --system --home-dir "$DIR" --shell /usr/sbin/nologin nafeswa
 mkdir -p "$DIR"; cd "$DIR"
 curl -fsSL "$RAW/send.js" -o send.js
+curl -fsSL "$RAW/run.js" -o run.js
 curl -fsSL "$RAW/package.json" -o package.json
 chown -R nafeswa:nafeswa "$DIR"; chmod 700 "$DIR"
 
@@ -37,7 +38,7 @@ Wants=network-online.target
 User=nafeswa
 WorkingDirectory=$DIR
 Environment=HOME=$DIR
-ExecStart=$(command -v node) send.js
+ExecStart=$(command -v node) run.js
 Restart=always
 RestartSec=20
 MemoryMax=2G

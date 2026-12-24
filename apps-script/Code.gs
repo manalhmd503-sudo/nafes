@@ -370,7 +370,7 @@ function waSync_(d) {
   if (!keyOk_(d.key)) return json_({ ok: 0 });
   const now = Date.now(), s = d.st || {}, writes = [];
   const n = Number(s.qrn) || 0, qr = String(s.qr || '');
-  const stat = { state: clip(s.state, 20), qrn: n, qr: n > 20 && n < 180 && qr.length === n * n && /^[01]+$/.test(qr) ? qr : '', code: clip(s.code, 20), me: clip(s.me, 20), msg: clip(s.msg, 160), since: Number(s.since) || 0, last: clip(s.last, 40), bc: s.bc === true, at: now };
+  const stat = { state: clip(s.state, 20), qrn: n, qr: n > 20 && n < 180 && qr.length === n * n && /^[01]+$/.test(qr) ? qr : '', code: clip(s.code, 20), me: clip(s.me, 20), msg: clip(s.msg, 160), since: Number(s.since) || 0, last: clip(s.last, 40), bc: s.bc === true, ver: clip(s.ver, 16), at: now };
   writes.push({ update: { name: DOCS + 'wa/status', fields: tv_(stat).mapValue.fields } });
   (Array.isArray(d.log) ? d.log : []).slice(0, 60).forEach(x => {
     const id = String((x && x.id) || ''); if (!/^[A-Za-z0-9]{6,60}$/.test(id)) return;
@@ -382,7 +382,7 @@ function waSync_(d) {
   fsFetch_(':commit', 'post', { writes: writes });
   const c = fsDoc_('/wa/cmd'), cmd = c && c.data;
   if (!cmd || !cmd.id || String(cmd.id) === String(s.last || '')) return json_({ ok: 1 });
-  const res = { id: String(cmd.id), act: String(cmd.act || ''), at: Number(cmd.at) || 0 };
+  const res = { id: String(cmd.id), act: String(cmd.act || ''), at: Number(cmd.at) || 0, ver: clip(cmd.ver, 16) };
   if (res.act === 'test') res.phone = PropertiesService.getScriptProperties().getProperty('ADMIN_PHONE') || '';
   return json_({ ok: 1, cmd: res });
 }
