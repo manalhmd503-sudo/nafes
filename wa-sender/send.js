@@ -10,7 +10,8 @@ const MY_NUMBER = '966540440268'; // رقم المؤسسة: ينبّه البر�
 const ADS_DIR = 'ads';            // مجلد صور الإعلانات (بجانب هذا الملف)
 // سرعة الإرسال: رجعت مثل أول بطلب الإدارة (2026-12-25). كل ما زاد الفاصل قل خطر الحظر
 const AUTO_GAP = [2, 2];          // ثواني بين الرسائل التلقائية
-const AD_GAP = [6, 15];           // ثواني بين رسائل البرامج والإعلان العام
+const AD_GAP = [6, 15];           // ثواني بين رسائل البرامج
+const GENERAL_GAP = [20, 40];     // ثواني بين رسائل الإعلان العام لكل العملاء: أبطأ من الباقي بطلب الإدارة
 const DAY_MAX = Infinity, HOUR_MAX = Infinity; // بدون حد يومي أو بالساعة
 const MSG_HOURS = [0, 24];        // رسائل البرامج في أي وقت
 const PROGRAM_MSGS = true;        // رسائل أولياء أمور برنامج محدد (من لوحة الإدارة): مفتوحة
@@ -286,10 +287,14 @@ async function handleAuto() {
 }
 
 // الإعلانات: أضف صفًا في تبويب «الإعلانات» واكتب في خانة الحالة «جاهز». يُرسل لكل «العملاء» الفعّالين
-async function handleAds() {
+async function handleAds(onlyPrograms) {
   if ((!ADS_ENABLED && !PROGRAM_MSGS) || !canSend() || !msgHour()) return;
-  for (const ad of await getJson('ads')) {
-    const targeted = Array.isArray(ad.phones) && ad.phones.length > 0;
+  const isProg = (a) => Array.isArray(a.phones) && a.phones.length > 0;
+  let ads = await getJson('ads'); if (!Array.isArray(ads)) return;
+  // رسائل البرامج أول، والإعلان العام البطيء بعدها
+  ads = ads.filter(isProg).concat(onlyPrograms ? [] : ads.filter(a => !isProg(a)));
+  for (const ad of ads) {
+    const targeted = isProg(ad);
     // بدون أرقام محددة = إعلان لكل العملاء. نعلّم الصف بدل تركه «جاهز» حتى لا ينطلق فجأة إذا انفتح القفل
     if (!targeted && !ADS_ENABLED) { await post({ action: 'adstatus', row: ad.row, status: 'موقوف مؤقتًا', progress: 'المرسل لهم محفوظين، يكمل من حيث وقف' }); continue; }
     if (targeted && !PROGRAM_MSGS) continue;
@@ -311,10 +316,11 @@ async function handleAds() {
     const done = new Set(fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split(/\r?\n/).filter(Boolean) : []);
     // رسالة برنامج: أرقام أولياء أمور البرنامج فقط، وإلا كل العملاء
     const all = ad.phones && ad.phones.length ? ad.phones.map(phone => ({ phone, name: '' })) : await getJson('customers'), todo = all.filter(c => !done.has(c.phone));
-    let ok = done.size, bad = 0;
+    let ok = done.size, bad = 0, turn = 0;
     await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
     for (const c of todo) {
       await handleAuto(); await handleBookings();
+      if (!targeted && turn++ % 3 === 2) await handleAds(true);   // رسالة برنامج جديدة ما تنتظر الإعلان العام لين يخلص
       if (!canSend() || !msgHour()) { await post({ action: 'adstatus', row: ad.row, status: 'جاهز', progress: ok + ' من ' + all.length + ' (يكمل لاحقًا)' }); return; }   // إيقاف أو وصلنا الحد: الباقي يكمل بعدين
       const text = ad.text.replace(/\{الاسم\}/g, c.name || '').trim() + (targeted ? '' : AD_FOOTER);   // رسائل البرامج بدون سطر الإيقاف
       const info = { phone: c.phone, name: c.name || '', type: targeted ? 'رسالة برنامج' : 'إعلان', prog: ad.prog || '', text };
@@ -323,7 +329,7 @@ async function handleAds() {
         fs.appendFileSync(log, c.phone + '\n');
       } catch (e) { bad++; console.log('فشل رسالة برنامج', e.message); }
       if ((ok + bad) % 10 === 0) await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
-      await gap(AD_GAP);
+      await gap(targeted ? AD_GAP : GENERAL_GAP);
     }
     await post({ action: 'adstatus', row: ad.row, status: 'تم', progress: 'أُرسل ' + ok + ' | تعذّر ' + bad });
     console.log('انتهى الإعلان في الصف', ad.row, 'أُرسل', ok, 'تعذّر', bad);
