@@ -8,9 +8,13 @@ const qrcode = require('qrcode-terminal');
 const POLL_SECONDS = 45;          // كل كم ثانية يفحص الشيت
 const MY_NUMBER = '966540440268'; // رقم المؤسسة: ينبّه البرنامج إذا الرقم المربوط غيره
 const ADS_DIR = 'ads';            // مجلد صور الإعلانات (بجانب هذا الملف)
-const AD_GAP = [6, 15];           // فاصل عشوائي بين رسائل الإعلان بالثواني (0,0 لإلغائه)
+// حدود لحماية الرقم من الحظر
+const AUTO_GAP = [20, 45];        // ثواني بين الرسائل التلقائية
+const AD_GAP = [45, 110];         // ثواني بين رسائل البرامج
+const DAY_MAX = 40, HOUR_MAX = 12; // أقصى عدد رسائل في 24 ساعة وفي الساعة، والباقي ينتظر دوره
+const MSG_HOURS = [9, 21];        // رسائل البرامج تنرسل بين 9 صباحًا و9 مساءً بتوقيت الرياض
 const PROGRAM_MSGS = true;        // رسائل أولياء أمور برنامج محدد (من لوحة الإدارة): مفتوحة
-const ADS_ENABLED = true;         // الإعلان العام لكل العملاء: مفتوح (لوحة الإدارة ترسل تجربة على رقم الإدارة أولًا)
+const ADS_ENABLED = false;        // الإعلان العام لكل العملاء: مقفول بعد حظر الرقم المؤقت (2026-12-25)
 const AD_FOOTER = '';              // نص يُضاف في آخر كل إعلان (فاضي حاليًا)
 // يحذف عمر الطالب من الاسم (مثال: «تركي – 11» تصير «تركي»)
 const cleanKids = (k) => String(k || '').split(/[،,\n]+/).map(s => s
@@ -77,12 +81,44 @@ const logSent = (m, info) => {
 };
 const logFail = (info, err) => { const at = Date.now(); put('f' + at + Math.random().toString(36).slice(2, 7), { ...info, text: String(info.text || '').slice(0, 160), at, ack: -2, err: String(err).slice(0, 100) }); };
 
+// ===== إيقاف الإرسال، وعدم التكرار، والحدود =====
+const PAUSE = 'paused.txt', SENTLOG = 'sent_log.json';
+// أول تشغيل لهذه النسخة يبدأ موقوف: ما ينرسل شي لين تضغط الإدارة «تشغيل الإرسال»
+let paused = 'لحماية الرقم'; try { paused = fs.readFileSync(PAUSE, 'utf8').trim(); } catch (e) {}
+const setPaused = (why) => { paused = why; try { fs.writeFileSync(PAUSE, why); } catch (e) {} console.log(why ? 'الإرسال موقوف: ' + why : 'الإرسال شغّال'); };
+let sentLog = []; try { sentLog = JSON.parse(fs.readFileSync(SENTLOG, 'utf8')); } catch (e) {}
+const sentKey = (phone, text) => require('crypto').createHash('sha256').update(phone + '|' + text).digest('hex').slice(0, 20);
+const noteSent = (k) => { sentLog = sentLog.filter(x => x.t > Date.now() - 48 * 36e5); sentLog.push({ t: Date.now(), k }); try { fs.writeFileSync(SENTLOG, JSON.stringify(sentLog)); } catch (e) {} };
+const sentIn = (ms) => sentLog.filter(x => x.t > Date.now() - ms).length;
+const wasSent = (phone, text) => { const k = sentKey(phone, text); return sentLog.some(x => x.k === k); };   // نفس النص لنفس الرقم خلال 48 ساعة
+const canSend = () => !paused && !leaving && st.state === 'ready' && sentIn(864e5) < DAY_MAX && sentIn(36e5) < HOUR_MAX;
+const msgHour = () => { const h = (new Date().getUTCHours() + 3) % 24; return h >= MSG_HOURS[0] && h < MSG_HOURS[1]; };
+const gap = (g) => sleep((g[0] + Math.random() * (g[1] - g[0])) * 1000);
+let failRun = 0;
+// نسخة احتياطية من قوائم «انرسل لهم» عشان الإعلان يكمل بعدين على الباقي فقط
+try { fs.mkdirSync('sent_backup', { recursive: true }); for (const f of fs.readdirSync('.')) if (/^ad_sent_\d+\.txt$/.test(f)) { const d = 'sent_backup/' + f; if (!fs.existsSync(d) || fs.statSync(d).size < fs.statSync(f).size) fs.copyFileSync(f, d); } } catch (e) { console.log('نسخة احتياطية:', e.message); }
+// كل إرسال يمر من هنا. يرجّع false إذا الرقم ليس على واتساب
+async function deliver(info, media) {
+  if (wasSent(info.phone, info.text)) { console.log('تجاهلنا رسالة مكررة'); return true; }
+  try {
+    const id = await client.getNumberId(info.phone);
+    if (!id) { failRun = 0; logFail(info, 'الرقم ليس على واتساب'); return false; }
+    noteSent(sentKey(info.phone, info.text));   // نسجلها قبل الإرسال: الأسلم تفوت رسالة ولا تتكرر
+    logSent(media ? await client.sendMessage(id._serialized, media, { caption: info.text }) : await client.sendMessage(id._serialized, info.text), info);
+    failRun = 0; return true;
+  } catch (e) {
+    logFail(info, e.message);
+    if (++failRun >= 3) { setPaused('فشلت 3 رسائل ورا بعض'); sync(); }
+    throw e;
+  }
+}
+
 async function sync() {
   if (syncing) { again = true; return; } syncing = true;
   const batch = Object.values(logQ).slice(0, 60); batch.forEach(x => delete logQ[x.id]);
   let ok = false;
   try {
-    const r = await within(fetch(HOOK, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'wasync', key: KEY, st: { ...st, last: lastCmd, bc: ADS_ENABLED, ver: VER }, log: batch }) }), 40000);
+    const r = await within(fetch(HOOK, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'wasync', key: KEY, st: { ...st, msg: paused ? 'الإرسال موقوف: ' + paused : st.msg, last: lastCmd, bc: ADS_ENABLED, ver: VER }, log: batch }) }), 40000);
     const j = JSON.parse(await r.text()); ok = j && j.ok === 1;
     if (ok && j.cmd) runCmd(j.cmd).catch(e => console.log('أمر:', e.message));
   } catch (e) {}
@@ -127,6 +163,8 @@ async function runCmd(c) {
   console.log('أمر من لوحة الإدارة:', c.act);
   fast = Date.now() + 15 * 60e3;
   if (c.act === 'wake') return;   // صفحة الاتصال مفتوحة: حدّث الباركود أول بأول
+  if (c.act === 'pause') { setPaused('من لوحة الإدارة'); return sync(); }
+  if (c.act === 'resume') { failRun = 0; setPaused(''); return sync(); }
   if (c.act === 'update') {
     try { if (await update(c.ver)) return bye('تحديث البرنامج'); return setState({ msg: 'البرنامج على آخر نسخة' }); }
     catch (e) { return setState({ msg: String(e.message).slice(0, 120) }); }
@@ -144,6 +182,7 @@ async function runCmd(c) {
   }
   if (c.act === 'test') {
     if (st.state !== 'ready') return setState({ msg: 'الواتساب غير متصل' });
+    if (paused) return sync();
     if (!c.phone) return setState({ msg: 'رقم الإدارة غير مضبوط في السكربت' });
     const text = 'رسالة تجربة من موقع نافس ✓\nالاتصال شغّال.', info = { phone: normPhone(c.phone), text, type: 'تجربة' };
     try { const id = await client.getNumberId(info.phone); if (!id) throw new Error('الرقم ليس على واتساب'); logSent(await client.sendMessage(id._serialized, text), info); }
@@ -166,7 +205,7 @@ client.on('qr', q => {
   const o = { state: 'qr', code: '', msg: '', qrn: c.getModuleCount(), qr: c.modules.map(r => r.map(x => x ? 1 : 0).join('')).join('') };
   if (Date.now() < fast || st.state !== 'qr') setState(o); else Object.assign(st, o);
 });
-client.on('disconnected', r => { if (String(r) === 'LOGOUT') dropSession(); bye('انقطع الاتصال: ' + r, 'off'); });
+client.on('disconnected', r => { if (String(r) === 'LOGOUT') dropSession(); setPaused('انفصل الواتساب، شغّله بعد ما تتأكد إن الرقم سليم'); bye('انقطع الاتصال: ' + r, 'off'); });
 client.on('message_ack', (m, ack) => { if (m && m.fromMe) setAck(mid(m.id), Number(ack)); });
 
 // رقيب: لو علّق البرنامج أو واتساب بدون ما ينقطع، يعيد تشغيل نفسه
@@ -186,7 +225,7 @@ setInterval(() => {
 }, 35e3);
 // تحديث تلقائي: أي تعديل ينرفع لمستودع الموقع ياخذه البرنامج لحاله، بشرط ما يكون وسط إرسال
 setInterval(async () => {
-  if (st.state !== 'ready' || busy || leaving || staged) return;
+  if (busy || leaving || staged || (st.state !== 'ready' && Date.now() < fast)) return;
   try { if (await update('auto')) await bye('تحديث تلقائي للبرنامج'); } catch (e) { console.log('تحديث:', e.message); }
 }, 10 * 60e3);
 setInterval(() => sync(), 45e3);
@@ -203,15 +242,13 @@ const post = (o) => fetch(HOOK, { method: 'POST', redirect: 'follow', headers: {
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 async function handleBookings() {
+  if (!canSend()) return;
   for (const b of await pending()) {
-    if (leaving) return;
+    if (!canSend()) return;
     const info = { phone: normPhone(b.phone), name: b.name || '', type: 'حجز', ref: b.ref, text: MESSAGE(b) };
-    try {
-      const id = await client.getNumberId(normPhone(b.phone));
-      if (!id) { logFail(info, 'الرقم ليس على واتساب'); await mark(b.ref, 'الرقم ليس على واتساب'); continue; }
-      logSent(await client.sendMessage(id._serialized, info.text), info);
-      await mark(b.ref, 'أُرسلت'); console.log('أُرسلت', b.ref);
-    } catch (e) { logFail(info, e.message); console.log('فشل', b.ref, e.message); await mark(b.ref, 'فشل: ' + String(e.message).slice(0, 60)); }
+    try { await mark(b.ref, await deliver(info) ? 'أُرسلت' : 'الرقم ليس على واتساب'); }
+    catch (e) { console.log('فشل', b.ref, e.message); await mark(b.ref, 'فشل: ' + String(e.message).slice(0, 60)); }
+    await gap(AUTO_GAP);
   }
 }
 
@@ -233,30 +270,28 @@ async function loadMedia(image) {
   return m;
 }
 async function handleAuto() {
+  if (!canSend()) return;
   const list = await getJson('auto');
   if (!Array.isArray(list)) return;
   for (const a of list) {
-    if (leaving) return;
+    if (!canSend()) return;
     if (!a || !a.row || !a.text || !a.phone) continue;   // السكربت القديم يرجّع قائمة ثانية: نتجاهلها
     const info = { phone: normPhone(a.phone), type: a.type || '', ref: a.ref || '', text: a.text };
     try {
-      const id = await client.getNumberId(normPhone(a.phone));
-      if (!id) { logFail(info, 'الرقم ليس على واتساب'); await post({ action: 'automark', row: a.row, status: 'الرقم ليس على واتساب' }); continue; }
       let media = null; try { media = await loadMedia(a.image); } catch (e) { console.log('تعذّر تحميل الصورة', e.message); }
-      logSent(media ? await client.sendMessage(id._serialized, media, { caption: a.text }) : await client.sendMessage(id._serialized, a.text), info);
-      await post({ action: 'automark', row: a.row, status: 'أُرسلت' }); console.log('رسالة تلقائية أُرسلت', a.row);
-    } catch (e) { logFail(info, e.message); console.log('فشل', a.row, e.message); await post({ action: 'automark', row: a.row, status: 'فشل: ' + String(e.message).slice(0, 60) }); }
-    await sleep(2000);
+      await post({ action: 'automark', row: a.row, status: await deliver(info, media) ? 'أُرسلت' : 'الرقم ليس على واتساب' });
+    } catch (e) { console.log('فشل', a.row, e.message); await post({ action: 'automark', row: a.row, status: 'فشل: ' + String(e.message).slice(0, 60) }); }
+    await gap(AUTO_GAP);
   }
 }
 
 // الإعلانات: أضف صفًا في تبويب «الإعلانات» واكتب في خانة الحالة «جاهز». يُرسل لكل «العملاء» الفعّالين
 async function handleAds() {
-  if (!ADS_ENABLED && !PROGRAM_MSGS) return;
+  if ((!ADS_ENABLED && !PROGRAM_MSGS) || !canSend() || !msgHour()) return;
   for (const ad of await getJson('ads')) {
     const targeted = Array.isArray(ad.phones) && ad.phones.length > 0;
     // بدون أرقام محددة = إعلان لكل العملاء. نعلّم الصف بدل تركه «جاهز» حتى لا ينطلق فجأة إذا انفتح القفل
-    if (!targeted && !ADS_ENABLED) { await post({ action: 'adstatus', row: ad.row, status: 'لم يُرسل: الإعلان العام مقفول', progress: '' }); continue; }
+    if (!targeted && !ADS_ENABLED) { await post({ action: 'adstatus', row: ad.row, status: 'موقوف مؤقتًا', progress: 'المرسل لهم محفوظين، يكمل من حيث وقف' }); continue; }
     if (targeted && !PROGRAM_MSGS) continue;
     // صورة مرفوعة من لوحة الإدارة (fs:معرّف) أو اسم ملف داخل مجلد الإعلانات
     let media = null;
@@ -280,17 +315,15 @@ async function handleAds() {
     await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
     for (const c of todo) {
       await handleAuto(); await handleBookings();
-      if (leaving) { await post({ action: 'adstatus', row: ad.row, status: 'جاهز', progress: ok + ' من ' + all.length }); return; }   // يكمل الباقي بعد إعادة التشغيل
+      if (!canSend() || !msgHour()) { await post({ action: 'adstatus', row: ad.row, status: 'جاهز', progress: ok + ' من ' + all.length + ' (يكمل لاحقًا)' }); return; }   // إيقاف أو وصلنا الحد: الباقي يكمل بعدين
       const text = ad.text.replace(/\{الاسم\}/g, c.name || '').trim() + (targeted ? '' : AD_FOOTER);   // رسائل البرامج بدون سطر الإيقاف
       const info = { phone: c.phone, name: c.name || '', type: targeted ? 'رسالة برنامج' : 'إعلان', prog: ad.prog || '', text };
       try {
-        const id = await client.getNumberId(c.phone);
-        if (!id) { bad++; logFail(info, 'الرقم ليس على واتساب'); fs.appendFileSync(log, c.phone + '\n'); continue; }
-        logSent(media ? await client.sendMessage(id._serialized, media, { caption: text }) : await client.sendMessage(id._serialized, text), info);
-        ok++; fs.appendFileSync(log, c.phone + '\n');
-      } catch (e) { bad++; logFail(info, e.message); console.log('فشل', c.phone, e.message); }
+        if (await deliver(info, media)) ok++; else bad++;
+        fs.appendFileSync(log, c.phone + '\n');
+      } catch (e) { bad++; console.log('فشل رسالة برنامج', e.message); }
       if ((ok + bad) % 10 === 0) await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
-      await sleep((AD_GAP[0] + Math.random() * (AD_GAP[1] - AD_GAP[0])) * 1000);
+      await gap(AD_GAP);
     }
     await post({ action: 'adstatus', row: ad.row, status: 'تم', progress: 'أُرسل ' + ok + ' | تعذّر ' + bad });
     console.log('انتهى الإعلان في الصف', ad.row, 'أُرسل', ok, 'تعذّر', bad);

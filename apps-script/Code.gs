@@ -365,8 +365,13 @@ function pendingAuto_() {
   const sh = tab_(AUTO, AUHEAD), last = sh.getLastRow(), list = [];
   if (last < 2) return list;
   const v = sh.getRange(2, 1, last - 1, AUHEAD.length).getValues();
-  for (let i = 0; i < v.length && list.length < 10; i++)
-    if (String(v[i][5]) === 'جاهز') list.push({ row: i + 2, phone: normPhone_(v[i][2]), text: String(v[i][3]), image: String(v[i][4] || ''), type: String(v[i][6] || ''), ref: String(v[i][7] || '') });
+  for (let i = 0; i < v.length && list.length < 10; i++) {
+    if (String(v[i][5]) !== 'جاهز') continue;
+    const t = v[i][1] instanceof Date ? v[i][1].getTime() : 0;
+    // رسالة تأخرت أكثر من 36 ساعة (الإرسال كان موقوف): وقتها راح، ما نرسلها
+    if (t && Date.now() - t > 36 * 36e5) { sh.getRange(i + 2, 6).setValue('فات وقتها، ما انرسلت'); continue; }
+    list.push({ row: i + 2, phone: normPhone_(v[i][2]), text: String(v[i][3]), image: String(v[i][4] || ''), type: String(v[i][6] || ''), ref: String(v[i][7] || '') });
+  }
   return list;
 }
 function autoMark_(d) {
