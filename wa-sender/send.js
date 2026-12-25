@@ -87,6 +87,10 @@ const PAUSE = 'paused.txt', SENTLOG = 'sent_log.json';
 // أول تشغيل لهذه النسخة يبدأ موقوف: ما ينرسل شي لين تضغط الإدارة «تشغيل الإرسال»
 let paused = 'لحماية الرقم'; try { paused = fs.readFileSync(PAUSE, 'utf8').trim(); } catch (e) {}
 const setPaused = (why) => { paused = why; try { fs.writeFileSync(PAUSE, why); } catch (e) {} console.log(why ? 'الإرسال موقوف: ' + why : 'الإرسال شغّال'); };
+// إيقاف الإعلان العام لحاله: رسائل الحجز والبرامج تكمل عادي. يبدأ موقوف لين تشغّله الإدارة من خانة الاتصال
+const ADPAUSE = 'ads_paused.txt';
+let adPaused = true; try { adPaused = fs.readFileSync(ADPAUSE, 'utf8').trim() !== '0'; } catch (e) {}
+const setAdPaused = (v) => { adPaused = v; try { fs.writeFileSync(ADPAUSE, v ? '1' : '0'); } catch (e) {} console.log(v ? 'الإعلان العام موقوف' : 'الإعلان العام شغّال'); };
 let sentLog = []; try { sentLog = JSON.parse(fs.readFileSync(SENTLOG, 'utf8')); } catch (e) {}
 const sentKey = (phone, text) => require('crypto').createHash('sha256').update(phone + '|' + text).digest('hex').slice(0, 20);
 const noteSent = (k) => { sentLog = sentLog.filter(x => x.t > Date.now() - 48 * 36e5); sentLog.push({ t: Date.now(), k }); try { fs.writeFileSync(SENTLOG, JSON.stringify(sentLog)); } catch (e) {} };
@@ -119,7 +123,7 @@ async function sync() {
   const batch = Object.values(logQ).slice(0, 60); batch.forEach(x => delete logQ[x.id]);
   let ok = false;
   try {
-    const r = await within(fetch(HOOK, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'wasync', key: KEY, st: { ...st, msg: paused ? 'الإرسال موقوف: ' + paused : st.msg, last: lastCmd, bc: ADS_ENABLED, ver: VER }, log: batch }) }), 40000);
+    const r = await within(fetch(HOOK, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'wasync', key: KEY, st: { ...st, msg: paused ? 'الإرسال موقوف: ' + paused : st.msg, last: lastCmd, bc: ADS_ENABLED && !adPaused, ver: VER }, log: batch }) }), 40000);
     const j = JSON.parse(await r.text()); ok = j && j.ok === 1;
     if (ok && j.cmd) runCmd(j.cmd).catch(e => console.log('أمر:', e.message));
   } catch (e) {}
@@ -166,6 +170,8 @@ async function runCmd(c) {
   if (c.act === 'wake') return;   // صفحة الاتصال مفتوحة: حدّث الباركود أول بأول
   if (c.act === 'pause') { setPaused('من لوحة الإدارة'); return sync(); }
   if (c.act === 'resume') { failRun = 0; setPaused(''); return sync(); }
+  if (c.act === 'adpause') { setAdPaused(true); return sync(); }
+  if (c.act === 'adresume') { setAdPaused(false); return sync(); }
   if (c.act === 'update') {
     try { if (await update(c.ver)) return bye('تحديث البرنامج'); return setState({ msg: 'البرنامج على آخر نسخة' }); }
     catch (e) { return setState({ msg: String(e.message).slice(0, 120) }); }
@@ -297,6 +303,7 @@ async function handleAds(onlyPrograms) {
     const targeted = isProg(ad);
     // بدون أرقام محددة = إعلان لكل العملاء. نعلّم الصف بدل تركه «جاهز» حتى لا ينطلق فجأة إذا انفتح القفل
     if (!targeted && !ADS_ENABLED) { await post({ action: 'adstatus', row: ad.row, status: 'موقوف مؤقتًا', progress: 'المرسل لهم محفوظين، يكمل من حيث وقف' }); continue; }
+    if (!targeted && adPaused) continue;   // الصف يبقى «جاهز» ويكمل على الباقي إذا شغّلته الإدارة
     if (targeted && !PROGRAM_MSGS) continue;
     // صورة مرفوعة من لوحة الإدارة (fs:معرّف) أو اسم ملف داخل مجلد الإعلانات
     let media = null;
@@ -316,11 +323,12 @@ async function handleAds(onlyPrograms) {
     const done = new Set(fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split(/\r?\n/).filter(Boolean) : []);
     // رسالة برنامج: أرقام أولياء أمور البرنامج فقط، وإلا كل العملاء
     const all = ad.phones && ad.phones.length ? ad.phones.map(phone => ({ phone, name: '' })) : await getJson('customers'), todo = all.filter(c => !done.has(c.phone));
-    let ok = done.size, bad = 0, turn = 0;
+    let ok = done.size, bad = 0, turn = 0, stopped = false;
     await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
     for (const c of todo) {
       await handleAuto(); await handleBookings();
       if (!targeted && turn++ % 3 === 2) await handleAds(true);   // رسالة برنامج جديدة ما تنتظر الإعلان العام لين يخلص
+      if (!targeted && adPaused) { stopped = true; break; }
       if (!canSend() || !msgHour()) { await post({ action: 'adstatus', row: ad.row, status: 'جاهز', progress: ok + ' من ' + all.length + ' (يكمل لاحقًا)' }); return; }   // إيقاف أو وصلنا الحد: الباقي يكمل بعدين
       const text = ad.text.replace(/\{الاسم\}/g, c.name || '').trim() + (targeted ? '' : AD_FOOTER);   // رسائل البرامج بدون سطر الإيقاف
       const info = { phone: c.phone, name: c.name || '', type: targeted ? 'رسالة برنامج' : 'إعلان', prog: ad.prog || '', text };
@@ -331,6 +339,7 @@ async function handleAds(onlyPrograms) {
       if ((ok + bad) % 10 === 0) await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
       await gap(targeted ? AD_GAP : GENERAL_GAP);
     }
+    if (stopped) { await post({ action: 'adstatus', row: ad.row, status: 'جاهز', progress: ok + ' من ' + all.length + ' (موقوف، يكمل لاحقًا)' }); continue; }
     await post({ action: 'adstatus', row: ad.row, status: 'تم', progress: 'أُرسل ' + ok + ' | تعذّر ' + bad });
     console.log('انتهى الإعلان في الصف', ad.row, 'أُرسل', ok, 'تعذّر', bad);
   }
