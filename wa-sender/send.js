@@ -365,7 +365,7 @@ async function handleAds(onlyPrograms) {
       todo.splice(0, todo.length, ...yes, ...no); console.log('الإعلان العام: كلّمونا قبل', yes.length, '| بدون محادثة', no.length);
     }
     let ok = done.size, bad = 0, turn = 0, stopped = false;
-    await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
+    await post({ action: 'adstatus', row: ad.row, status: targeted ? 'جارٍ الإرسال' : 'جاهز', progress: ok + ' من ' + all.length + (targeted ? '' : ' (جارٍ الإرسال)') });
     for (const c of todo) {
       await handleAuto(); await handleBookings();
       if (!targeted && turn++ % 3 === 2) await handleAds(true);   // رسالة برنامج جديدة ما تنتظر الإعلان العام لين يخلص
@@ -377,7 +377,7 @@ async function handleAds(onlyPrograms) {
         if (await deliver(info, media)) ok++; else bad++;
         fs.appendFileSync(log, c.phone + '\n');
       } catch (e) { bad++; console.log('فشل رسالة برنامج', e.message); }
-      if ((ok + bad) % 10 === 0) await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
+      if ((ok + bad) % 10 === 0) await post({ action: 'adstatus', row: ad.row, status: targeted ? 'جارٍ الإرسال' : 'جاهز', progress: ok + ' من ' + all.length + (targeted ? '' : ' (جارٍ الإرسال)') });
       if (targeted) await gap(AD_GAP);
       else {   // الفاصل حسب المستلم الجاي
         const nx = todo[todo.indexOf(c) + 1];
