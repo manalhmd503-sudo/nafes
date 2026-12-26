@@ -295,8 +295,8 @@ async function handleAuto() {
 }
 
 // الإعلانات: أضف صفًا في تبويب «الإعلانات» واكتب في خانة الحالة «جاهز». يُرسل لكل «العملاء» الفعّالين
-// مين كلّمنا قبل؟ لازم تكون فيه رسالة واردة منه في واتساب، مو بس رسالة منا.
-// أي شك أو خطأ = نعتبره ما كلّمنا، فياخذ الفاصل الطويل (الأسلم للرقم)
+// مين بيننا وبينه محادثة قبل؟ أي رسالة سابقة تكفي، منه أو منا (بطلب الإدارة). المهم ما يكون الإعلان أول رسالة بيننا.
+// أي شك أو خطأ = نعتبره بدون محادثة، فياخذ الفاصل الطويل (الأسلم للرقم)
 const TALKED = 'talked.json';
 async function talkedSet(phones) {
   let known = new Set(); try { known = new Set(JSON.parse(fs.readFileSync(TALKED, 'utf8'))); } catch (e) {}
@@ -311,8 +311,8 @@ async function talkedSet(phones) {
         let num = c.id.server === 'c.us' ? c.id.user : '';
         if (!num) { const k = await within(c.getContact(), 8000); num = String((k && k.number) || ''); }
         num = normPhone(num); if (!need.has(num)) continue;
-        const inc = await within(c.fetchMessages({ limit: 1, fromMe: false }), 15000);
-        if (inc && inc.some(m => m && !m.fromMe)) { known.add(num); need.delete(num); }
+        const inc = await within(c.fetchMessages({ limit: 1 }), 15000);
+        if (inc && inc.length) { known.add(num); need.delete(num); }
       } catch (e) {}
     }
     fs.writeFileSync(TALKED, JSON.stringify([...known]));
@@ -362,7 +362,7 @@ async function handleAds(onlyPrograms) {
     if (!targeted) {   // اللي كلّمونا أول، وبعدهم الباقين
       talked = await talkedSet(todo.map(c => c.phone));
       const yes = todo.filter(c => talked.has(c.phone)), no = todo.filter(c => !talked.has(c.phone));
-      todo.splice(0, todo.length, ...yes, ...no); console.log('الإعلان العام: كلّمونا قبل', yes.length, '| بدون محادثة', no.length);
+      todo.splice(0, todo.length, ...yes, ...no); console.log('الإعلان العام: بيننا محادثة', yes.length, '| بدون محادثة', no.length);
     }
     let ok = done.size, bad = 0, turn = 0, stopped = false;
     await post({ action: 'adstatus', row: ad.row, status: targeted ? 'جارٍ الإرسال' : 'جاهز', progress: ok + ' من ' + all.length + (targeted ? '' : ' (جارٍ الإرسال)') });
