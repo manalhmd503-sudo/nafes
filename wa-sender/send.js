@@ -11,7 +11,9 @@ const ADS_DIR = 'ads';            // مجلد صور الإعلانات (بجا�
 // سرعة الإرسال: رجعت مثل أول بطلب الإدارة (2026-12-25). كل ما زاد الفاصل قل خطر الحظر
 const AUTO_GAP = [2, 2];          // ثواني بين الرسائل التلقائية
 const AD_GAP = [6, 15];           // ثواني بين رسائل البرامج
-const GENERAL_GAP = [20, 40];     // ثواني بين رسائل الإعلان العام لكل العملاء: أبطأ من الباقي بطلب الإدارة
+// الإعلان العام: اللي كلّمنا قبل بالسرعة الطبيعية، واللي ما صارت بيننا محادثة بفاصل طويل (بطلب الإدارة)
+const KNOWN_GAP = [6, 15];        // ثواني
+const STRANGER_GAP = [180, 360];  // ثواني (3–6 دقائق)
 const DAY_MAX = Infinity, HOUR_MAX = Infinity; // بدون حد يومي أو بالساعة
 const MSG_HOURS = [0, 24];        // رسائل البرامج في أي وقت
 const PROGRAM_MSGS = true;        // رسائل أولياء أمور برنامج محدد (من لوحة الإدارة): مفتوحة
@@ -293,6 +295,39 @@ async function handleAuto() {
 }
 
 // الإعلانات: أضف صفًا في تبويب «الإعلانات» واكتب في خانة الحالة «جاهز». يُرسل لكل «العملاء» الفعّالين
+// مين كلّمنا قبل؟ لازم تكون فيه رسالة واردة منه في واتساب، مو بس رسالة منا.
+// أي شك أو خطأ = نعتبره ما كلّمنا، فياخذ الفاصل الطويل (الأسلم للرقم)
+const TALKED = 'talked.json';
+async function talkedSet(phones) {
+  let known = new Set(); try { known = new Set(JSON.parse(fs.readFileSync(TALKED, 'utf8'))); } catch (e) {}
+  const need = new Set(phones.filter(p => !known.has(p))); if (!need.size) return known;
+  try {
+    const chats = (await within(client.getChats(), 120000)).filter(c => !c.isGroup && c.id && /^(c\.us|lid)$/.test(c.id.server));
+    let n = 0;
+    for (const c of chats) {
+      if (!canSend() || adPaused || !need.size) break;
+      if (n++ % 10 === 9) await handleAuto();   // رسائل الحجز ما تنتظر الفحص
+      try {
+        let num = c.id.server === 'c.us' ? c.id.user : '';
+        if (!num) { const k = await within(c.getContact(), 8000); num = String((k && k.number) || ''); }
+        num = normPhone(num); if (!need.has(num)) continue;
+        const inc = await within(c.fetchMessages({ limit: 1, fromMe: false }), 15000);
+        if (inc && inc.some(m => m && !m.fromMe)) { known.add(num); need.delete(num); }
+      } catch (e) {}
+    }
+    fs.writeFileSync(TALKED, JSON.stringify([...known]));
+  } catch (e) { console.log('تعذّر فحص المحادثات:', e.message); }
+  return known;
+}
+// فاصل طويل بدون ما نعطّل غيره: رسائل الحجز والبرامج تطلع خلاله، والإيقاف ياخذ مفعوله على طول
+async function longGap(g) {
+  const end = Date.now() + (g[0] + Math.random() * (g[1] - g[0])) * 1000; let k = 0;
+  while (Date.now() < end) {
+    await sleep(Math.min(15000, Math.max(50, end - Date.now())));
+    if (adPaused || !canSend()) return;
+    await handleAuto(); await handleBookings(); if (k++ % 4 === 3) await handleAds(true);
+  }
+}
 async function handleAds(onlyPrograms) {
   if ((!ADS_ENABLED && !PROGRAM_MSGS) || !canSend() || !msgHour()) return;
   const isProg = (a) => Array.isArray(a.phones) && a.phones.length > 0;
@@ -323,6 +358,12 @@ async function handleAds(onlyPrograms) {
     const done = new Set(fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split(/\r?\n/).filter(Boolean) : []);
     // رسالة برنامج: أرقام أولياء أمور البرنامج فقط، وإلا كل العملاء
     const all = ad.phones && ad.phones.length ? ad.phones.map(phone => ({ phone, name: '' })) : await getJson('customers'), todo = all.filter(c => !done.has(c.phone));
+    let talked = null;
+    if (!targeted) {   // اللي كلّمونا أول، وبعدهم الباقين
+      talked = await talkedSet(todo.map(c => c.phone));
+      const yes = todo.filter(c => talked.has(c.phone)), no = todo.filter(c => !talked.has(c.phone));
+      todo.splice(0, todo.length, ...yes, ...no); console.log('الإعلان العام: كلّمونا قبل', yes.length, '| بدون محادثة', no.length);
+    }
     let ok = done.size, bad = 0, turn = 0, stopped = false;
     await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
     for (const c of todo) {
@@ -337,7 +378,11 @@ async function handleAds(onlyPrograms) {
         fs.appendFileSync(log, c.phone + '\n');
       } catch (e) { bad++; console.log('فشل رسالة برنامج', e.message); }
       if ((ok + bad) % 10 === 0) await post({ action: 'adstatus', row: ad.row, status: 'جارٍ الإرسال', progress: ok + ' من ' + all.length });
-      await gap(targeted ? AD_GAP : GENERAL_GAP);
+      if (targeted) await gap(AD_GAP);
+      else {   // الفاصل حسب المستلم الجاي
+        const nx = todo[todo.indexOf(c) + 1];
+        if (nx) { if (talked.has(nx.phone)) await gap(KNOWN_GAP); else await longGap(STRANGER_GAP); }
+      }
     }
     if (stopped) { await post({ action: 'adstatus', row: ad.row, status: 'جاهز', progress: ok + ' من ' + all.length + ' (موقوف، يكمل لاحقًا)' }); continue; }
     await post({ action: 'adstatus', row: ad.row, status: 'تم', progress: 'أُرسل ' + ok + ' | تعذّر ' + bad });
