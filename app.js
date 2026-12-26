@@ -2,7 +2,7 @@
 /* ===== constants ===== */
 const A={prim:["المرحلة الابتدائية","6 – 12 سنة","#f7931e","#17344a","var(--t2)"],lowp:["الابتدائي الأولية","6 – 9 سنوات","#f7931e","#17344a","var(--t2)"],upp:["الابتدائي العليا","9 – 12 سنة","#e2701a","#fff","var(--t2)"],mid:["المرحلة المتوسطة","12 – 15 سنة","#1b75bb","#fff","var(--t1)"],high:["المرحلة الثانوية","15 – 18 سنة","#2f8a50","#fff","var(--t3)"],girls:["الفتيات","جميع الأعمار","#8a5f86","#fff","light-dark(#f4edf4,#2c2130)"]};
 const LEG={kids:"prim",youth:"high",family:"prim"};
-const T={alam:["عالم نافس","#0a6db8","camp","logo-alam.webp"],rafih:["رفّه","#2a8fbf","sport","logo-rafih.webp"],khayyim:["خيّم","#21495a","camp","logo-khayyim.webp"],takiya:["تكية","#8a4a68","event","logo-takiya.webp"],kharif:["خريف بناء","#8b2f2f","lead","logo-kharif.webp"],other:["برامج أخرى","#117a8b","camp",""]};
+const T={alam:["عالم نافس","#0a6db8","camp","logo-alam.webp"],shita:["شتاء بناء","#0b4fb3","lead","logo-shita.webp"],rafih:["رفّه","#2a8fbf","sport","logo-rafih.webp"],khayyim:["خيّم","#21495a","camp","logo-khayyim.webp"],takiya:["تكية","#8a4a68","event","logo-takiya.webp"],kharif:["خريف بناء","#8b2f2f","lead","logo-kharif.webp"],other:["برامج أخرى","#117a8b","camp",""]};
 const TCOL=["#c0592b","#3a7d44","#6b4fa0","#b8860b","#1f6f8b","#a23e48"];let XT=[];
 const applyTypes=list=>{XT=(Array.isArray(list)?list:[]).filter(x=>x&&/^nt[a-z0-9]{6,16}$/.test(x.k)&&String(x.n||"").trim());const o=T.other,kh=T.kharif;delete T.other;delete T.kharif;for(const k of Object.keys(T))if(/^nt[a-z0-9]{6,16}$/.test(k))delete T[k];
  XT.forEach((x,i)=>{const lg=String(x.logo||"");T[x.k]=[esc(String(x.n).trim().slice(0,40)),TCOL[i%TCOL.length],"camp",/^data:image\/(png|webp|jpeg);base64,/.test(lg)||/^https:\/\//.test(lg)?lg:""]});T.kharif=kh;T.other=o};   // خريف بناء دايم آخر شعار
@@ -61,8 +61,8 @@ const credFor=(amount)=>{const g=CRED&&CRED.g;if(!g||!g.length||amount<=0)return
 const dueTxt=ms=>{const d=new Date(ms);return new Intl.DateTimeFormat("ar-SA-u-nu-latn",{weekday:"long",hour:"numeric",minute:"2-digit",timeZone:"Asia/Riyadh"}).format(d)};
 const todayN=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
 /* مسارات لها أعمار خاصة بها مهما كانت فئة البرنامج */
-const TAGE={alam:[4,12]},tAge=t=>TAGE[t]?TAGE[t].join(" – "):"";
-const clean=p=>({id:esc(p.id),n:esc(p.n),a:A[p.a]?p.a:(LEG[p.a]||"prim"),t:T[p.t]?p.t:"other",age:tAge(p.t)||esc(p.age),d:esc(p.d),ds:num(p.ds),len:esc(p.len),loc:esc(p.loc),p:num(p.p),o:num(p.o),seat:Math.max(1,num(p.seat)),left:Math.max(0,num(p.left)),ebP:Math.min(100,Math.max(0,num(p.ebP))),ebN:Math.max(0,Math.round(num(p.ebN))),ebA:num(p.ebA)>0&&num(p.ebA)<num(p.p)?num(p.ebA):0,tg:esc(p.tg),unit:esc(p.unit),img:/^(posters\/[\w.-]+|https:\/\/[^\s"'<>]+|data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+)$/.test(String(p.img||""))?String(p.img):"",ended:!!p.ended||((num(p.de)||num(p.ds))>0&&(num(p.de)||num(p.ds))<todayN()),de:num(p.de),base:!!p.base,x:esc(p.x),inc:(Array.isArray(p.inc)?p.inc:[]).map(esc),hidden:!!p.hidden});
+const TAGE={alam:[4,12]},TAGT={shita:"ثالث – سادس ابتدائي"},tAge=t=>TAGE[t]?TAGE[t].join(" – "):TAGT[t]||"";
+const clean=p=>({id:esc(p.id),n:esc(p.n),a:A[p.a]?p.a:(LEG[p.a]||"prim"),t:T[p.t]?p.t:"other",age:tAge(p.t)||esc(p.age),d:esc(p.d),ds:num(p.ds),len:esc(p.len),loc:esc(p.loc),map:/^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.|maps\.)?google\.com\/maps)[^\s"'<>]*$/.test(String(p.map||""))?esc(p.map):"",p:num(p.p),o:num(p.o),seat:Math.max(1,num(p.seat)),left:Math.max(0,num(p.left)),ebP:Math.min(100,Math.max(0,num(p.ebP))),ebN:Math.max(0,Math.round(num(p.ebN))),ebA:num(p.ebA)>0&&num(p.ebA)<num(p.p)?num(p.ebA):0,tg:esc(p.tg),unit:esc(p.unit),img:/^(posters\/[\w.-]+|https:\/\/[^\s"'<>]+|data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+)$/.test(String(p.img||""))?String(p.img):"",ended:!!p.ended||((num(p.de)||num(p.ds))>0&&(num(p.de)||num(p.ds))<todayN()),de:num(p.de),base:!!p.base,x:esc(p.x),inc:(Array.isArray(p.inc)?p.inc:[]).map(esc),hidden:!!p.hidden});
 const byId=id=>P.find(x=>x.id===String(id));
 const rawById=id=>RAW.find(x=>String(x.id)===String(id));
 const setPrograms=list=>{RAW=list;P=list.map(clean);drawTypes();setStats();checkRate();try{rateBar()}catch(e){console.warn("rb",e)}for(const k in cart)if(!byId(k))delete cart[k];render();softCart();if(isAdmin)drawAdmin()};
@@ -116,7 +116,7 @@ const card=p=>{const end=p.ended,eb=ebLeft(p),low=!end&&p.left<=8,w=A[p.a],full=
  <button class="pi" data-v="${p.id}" aria-label="تفاصيل ${p.n}">${p.img?`<span class="pbg" style="background-image:url('${esc(p.img)}')"></span><img class="pimg" src="${esc(p.img)}" alt="" loading="lazy">`:art(p.t)}${end?`<span class="tag e">انتهى</span>`:full?`<span class="tag">مكتمل</span>`:ebOn(p)?`<span class="tag${eb?"":" gone"}">${ebName(p)}</span>`:p.tg&&!/خصم|%|٪/.test(p.tg)?`<span class="tag n">${p.tg}</span>`:""}</button>
  <button class="fav ${fav.includes(p.id)?"on":""}" data-f="${p.id}" aria-label="أضف للمفضلة"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
  <div class="pb"><span class="who" style="background:${w[2]};color:${w[3]}">${TAGE[p.t]?"":w[0]+" · "}${p.age.replace(/ – /,"–")}${/\d/.test(p.age)?" سنة":""}</span><h3>${p.n}</h3>
- <div class="meta"><span>${p.d}</span><span>${p.len}</span><span>${p.loc}</span></div>${RT[p.id]?`<div class="rt"><span>★</span> ${(RT[p.id].s/RT[p.id].n).toFixed(1)} <small>(${RT[p.id].n} تقييم)</small></div>`:""}
+ <div class="meta"><span>${p.d}</span><span>${p.len}</span><span>${locHtml(p)}</span></div>${RT[p.id]?`<div class="rt"><span>★</span> ${(RT[p.id].s/RT[p.id].n).toFixed(1)} <small>(${RT[p.id].n} تقييم)</small></div>`:""}
  ${end?`<div class="seat">برنامج سابق أقمناه</div>`:`<div class="seat ${low?"low":""}">${full?"اكتملت المقاعد":low?"باقي "+p.left+" مقاعد فقط":"متبقي "+p.left+" من "+p.seat+" مقعد"}<div class="meter" title="المحجوز ${p.seat-p.left} من ${p.seat}"><i style="width:${Math.max(0,Math.min(100,(p.seat-p.left)/p.seat*100))}%"></i></div></div>`}
  ${end||!p.p?"":`<div class="pr"><b>${sar(eb?ebPrice(p):p.p)}</b>${eb?`<s>${sar(p.p)}</s>`:""}${p.unit?`<small>${p.unit}</small>`:""}</div>${full?"":ebNote(p)}`}
  <button class="btn bl add" data-add="${p.id}" ${full?"disabled":""}>${end?"انتهى البرنامج":full?"مكتمل":"احجز الآن"}</button></div></article>`};
@@ -323,6 +323,7 @@ $("#drawer").addEventListener("click",e=>{
  if(t.id==="finalBook")confirmBooking(t);
 });
 
+const locHtml=p=>p.map?`<a href="${p.map}" target="_blank" rel="noopener" style="text-decoration:underline">${p.loc||"الموقع على الخريطة"}</a>`:p.loc;
 /* ===== grid clicks + product modal ===== */
 $("#grid").addEventListener("click",e=>{
  const a=e.target.closest("[data-add]"),f=e.target.closest("[data-f]"),v=e.target.closest("[data-v]");
@@ -333,7 +334,7 @@ $("#grid").addEventListener("click",e=>{
 const openP=id=>{
  const p=byId(id),w=A[p.a];let n=1;
  $("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="im${p.img?" po":""}">${pic(p)}</div><div class="in"><span class="who" style="background:${w[2]};color:${w[3]}">${TAGE[p.t]?p.age+" سنة":w[0]+" · "+p.age}</span><h3>${p.n}</h3><p style="margin:0">${p.x}</p>
- <div class="meta" style="font-size:15px"><span><b>الموعد:</b> ${p.d}</span><span><b>المدة:</b> ${p.len}</span><span><b>المكان:</b> ${p.loc}</span></div>
+ <div class="meta" style="font-size:15px"><span><b>الموعد:</b> ${p.d}</span><span><b>المدة:</b> ${p.len}</span><span><b>المكان:</b> ${locHtml(p)}${p.map?" (اضغط لفتح الخريطة)":""}</span></div>
  ${p.inc.length?`<b>يشمل البرنامج:</b><ul>${p.inc.map(i=>`<li>${i}</li>`).join("")}</ul>`:""}
  ${p.ended||!p.p?"":`<div class="pr"><b style="font-size:24px">${sar(ebLeft(p)?ebPrice(p):p.p)}</b>${ebLeft(p)?`<s>${sar(p.p)}</s>`:""}<small>${p.unit||"للمشارك"}</small></div>${ebNote(p," مقعد بالخصم")}`}
  ${p.ended?`<p class="msg">هذا برنامج سابق أقمناه، تابعنا لمعرفة موعد النسخة القادمة.</p>`:p.left>0?`<div>عدد المشاركين: <div class="qty"><button id="mp" aria-label="زيادة">+</button><span id="mn">1</span><button id="mm" aria-label="إنقاص">−</button></div></div>
@@ -737,6 +738,7 @@ const progForm=id=>{
  <label for="ft2">ينتهي الساعة (اختياري)<input id="ft2" type="time"></label>
  <p class="note full dprev" id="dprev"></p>
  <label for="floc">المكان<input id="floc"></label>
+ <label for="fmap">رابط الخريطة (اختياري)<input id="fmap" dir="ltr" inputmode="url" placeholder="https://maps.app.goo.gl/..."></label>
  <label for="fp">السعر (ر.س)<input id="fp" type="number" min="0" inputmode="decimal"></label>
  <label for="fseat">عدد مقاعد البرنامج<input id="fseat" type="number" min="1"></label>
  <div class="full ntbox"><b style="font-size:14px">خصم التسجيل المبكر لأول عدد من الطلاب (اختياري)</b><div class="g3"><label for="feba">السعر المبكر (ر.س)<input id="feba" type="number" min="0" inputmode="decimal" placeholder="249"></label><label for="febp">أو نسبة %<input id="febp" type="number" min="0" max="100" inputmode="decimal" placeholder="50"></label><label for="febn">لأول كم طالب<input id="febn" type="number" min="0" inputmode="numeric" placeholder="15"></label></div><small class="note" style="text-align:start;margin:0">اكتب السعر المبكر أو النسبة (واحد منهم). ينطبق تلقائيًا على أول الطلاب المسجلين، وبعدهم يرجع السعر الطبيعي وينشطب على الشارة.</small></div>
@@ -751,7 +753,7 @@ const progForm=id=>{
  <label class="ck full"><input type="checkbox" id="fh"> إخفاء البرنامج من الموقع</label>
  <div class="msg no full" id="pmsg"></div>
  <button class="btn bl full" type="submit">حفظ البرنامج</button></form></div>`;
- const f={fn:"n",fa:"a",ft:"t",fage:"age",floc:"loc",fp:"p",fseat:"seat",febp:"ebP",feba:"ebA",febn:"ebN",ftg:"tg",funit:"unit",fx:"x"};
+ const f={fn:"n",fa:"a",ft:"t",fage:"age",floc:"loc",fmap:"map",fp:"p",fseat:"seat",febp:"ebP",feba:"ebA",febn:"ebN",ftg:"tg",funit:"unit",fx:"x"};
  for(const k in f)$("#"+k).value=r[f[k]]??"";
  $("#finc").value=(r.inc||[]).join("\n");$("#fh").checked=!!r.hidden;$("#fend").checked=!!r.ended;
  if(r.ds){const s=String(r.ds);$("#fds").value=s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8)}
@@ -773,6 +775,7 @@ const progForm=id=>{
  $("#pf").onsubmit=async e=>{e.preventDefault();
   const o={};for(const k in f)o[f[k]]=$("#"+k).value.trim();
   if(!o.n){$("#pmsg").textContent="اكتب اسم البرنامج";return}
+  if(o.map&&!clean({map:o.map}).map){$("#pmsg").textContent="رابط الخريطة لازم يكون من خرائط قوقل";return}
   if(o.t==="__new"){const nn=$("#ntN").value.trim();if(!nn){$("#pmsg").textContent="اكتب اسم المسار الجديد";return}
    const lf=$("#ntL").files[0];let logo="";if(lf){try{logo=await shrinkLogo(lf)}catch(err){$("#pmsg").textContent="تعذّرت قراءة صورة الشعار";return}}
    const k="nt"+Date.now().toString(36),list=[...XT,{k,n:nn.slice(0,40),logo}];
