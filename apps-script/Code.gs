@@ -371,7 +371,6 @@ function pendingAuto_() {
     const t = v[i][1] instanceof Date ? v[i][1].getTime() : 0;
     // رسالة تأخرت أكثر من 36 ساعة (الإرسال كان موقوف): وقتها راح، ما نرسلها
     if (t && String(v[i][6]) !== PAIDT && Date.now() - t > 36 * 36e5) { sh.getRange(i + 2, 6).setValue('فات وقتها، ما انرسلت'); continue; }
-    if (String(v[i][6]) === 'حجز' && t && Date.now() - t < 2 * 6e4) continue;   // دقيقتين مهلة: كثير يرفعون الإيصال بعد الحجز على طول
     list.push({ row: i + 2, phone: normPhone_(v[i][2]), text: String(v[i][3]), image: String(v[i][4] || ''), type: String(v[i][6] || ''), ref: String(v[i][7] || '') });
   }
   return list;
