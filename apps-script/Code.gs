@@ -39,6 +39,7 @@ function doPost(e) {
     if (d.action === 'import') return import_(d);
     if (d.action === 'pmsg') return progMsg_(d);
     if (d.action === 'automark') return autoMark_(d);
+    if (d.action === 'paid') return paidPing_(d);
     d.phone = normPhone_(d.phone);
     if (!/^NF-\d{5}$/.test(d.ref || '') || !/^\d{10,15}$/.test(d.phone)) return out('bad');
     const sh = sheet_();
@@ -369,7 +370,8 @@ function pendingAuto_() {
     if (String(v[i][5]) !== 'جاهز') continue;
     const t = v[i][1] instanceof Date ? v[i][1].getTime() : 0;
     // رسالة تأخرت أكثر من 36 ساعة (الإرسال كان موقوف): وقتها راح، ما نرسلها
-    if (t && Date.now() - t > 36 * 36e5) { sh.getRange(i + 2, 6).setValue('فات وقتها، ما انرسلت'); continue; }
+    if (t && String(v[i][6]) !== PAIDT && Date.now() - t > 36 * 36e5) { sh.getRange(i + 2, 6).setValue('فات وقتها، ما انرسلت'); continue; }
+    if (String(v[i][6]) === 'حجز' && t && Date.now() - t < 2 * 6e4) continue;   // دقيقتين مهلة: كثير يرفعون الإيصال بعد الحجز على طول
     list.push({ row: i + 2, phone: normPhone_(v[i][2]), text: String(v[i][3]), image: String(v[i][4] || ''), type: String(v[i][6] || ''), ref: String(v[i][7] || '') });
   }
   return list;
@@ -418,7 +420,31 @@ function bookingMsg_(d) {
   const it = doc && (doc.data.items || []).filter(x => x && x.ref === d.ref)[0];
   if (!it) return false;
   const set = settings_(), paid = it.receipt === true || it.paid === 'credit';
-  return queue_(it.ref + '|book', it.phone, fill_(tpl_(set, paid ? 'bookPaid' : 'book'), vars_(it, set)), paid ? mimg_(set, 'bookPaid') : mimg_(set, 'book', QR_IMG), 'حجز', it.ref) || true;
+  return queue_(it.ref + '|book', it.phone, fill_(tpl_(set, paid ? 'bookPaid' : 'book'), vars_(it, set)), paid ? mimg_(set, 'bookPaid') : mimg_(set, 'book', QR_IMG), paid ? PAIDT : 'حجز', it.ref) || true;
+}
+/* ---------- رسالة تأكيد الحجز: مرة وحدة، إذا وصل الإيصال بعد الحجز أو أكدت الإدارة ---------- */
+const PAIDT = 'تأكيد الحجز';
+const PAID_FROM = Date.UTC(2026, 11, 27, 3, 30);   // الحجوزات الأقدم ما توصلها رسالة تأكيد لحالها
+function confirmMsg_(it, set, keys) {
+  const st = it.status || 'new';
+  if (st === 'rejected' || st === 'postponed' || it.sample || it.imported || !it.ref) return false;
+  if (!(it.receipt === true || it.paid === 'credit' || st === 'accepted')) return false;
+  const sh = tab_(AUTO, AUHEAD), have = keys || autoKeys_(sh), i = have.indexOf(it.ref + '|book');
+  if (have.indexOf(it.ref + '|paid') >= 0) return false;
+  const text = fill_(tpl_(set, 'bookPaid'), vars_(it, set)), img = mimg_(set, 'bookPaid') || '';
+  if (i >= 0) {
+    const row = i + 2, v = sh.getRange(row, 1, 1, AUHEAD.length).getValues()[0];
+    if (String(v[0]) !== it.ref + '|book' || String(v[6]) === PAIDT) return false;   // وصلته رسالة التأكيد من أول
+    // رسالة التحويل للحين ما طلعت: نبدّلها برسالة التأكيد بدل ما توصله الثنتين
+    if (String(v[5]) === 'جاهز') { sh.getRange(row, 4, 1, 4).setValues([[clip(text, 3000), img, 'جاهز', PAIDT]]); return true; }
+  }
+  return queue_(it.ref + '|paid', it.phone, text, img, PAIDT, it.ref, have);
+}
+/** الموقع يبلغنا إن الإيصال وصل أو الحجز تأكد. ما نصدق الطلب نفسه، نقرأ الحجز من قاعدة البيانات */
+function paidPing_(d) {
+  if (!/^[A-Za-z0-9]{10,40}$/.test(String(d.uid || '')) || !/^NF-\d{5}$/.test(String(d.ref || ''))) return out('bad');
+  const doc = fsDoc_('/bookings/' + d.uid), it = doc && (doc.data.items || []).filter(x => x && x.ref === d.ref)[0];
+  return out(it && confirmMsg_(it, settings_()) ? 'ok' : 'none');
 }
 
 /** تشتغل كل 15 دقيقة */
@@ -437,6 +463,8 @@ function autoJobs() {
       items.forEach(it => {
         if (!it || it.sample || it.imported || !it.ref) return;   // المستوردين من كشوفات قديمة ما توصلهم رسائل
         const st = it.status || 'new';
+        // 0) احتياط: لو ما وصلنا بلاغ الموقع، نرسل رسالة التأكيد من هنا
+        if (Number(it.at) > PAID_FROM) confirmMsg_(it, set, keys);
         // 1) التحويل خلال 24 ساعة، وإلا تنبيه، ثم إلغاء تلقائي
         if (st === 'new' && Number(it.due) > 0 && it.receipt !== true && it.paid !== 'credit') {
           const due = Number(it.due), at = Number(it.at) || now;
