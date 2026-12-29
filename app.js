@@ -116,13 +116,14 @@ document.addEventListener("click",e=>{
 /* خصم أول الطلاب: بسعر محدد للتسجيل المبكر (ebA) أو بنسبة (ebP)، لأول ebN طالب */
 const ebOn=p=>(p.ebA>0||p.ebP>0)&&p.ebN>0&&!p.ended,ebLeft=p=>ebOn(p)?Math.max(0,p.ebN-(p.seat-p.left)):0,ebPrice=p=>p.ebA>0?p.ebA:Math.round(p.p*(1-p.ebP/100)*100)/100;
 const ebName=p=>p.ebA>0?"خصم التسجيل المبكر":`خصم ${p.ebP}%`;
-const ebNote=(p,suf)=>{if(!ebOn(p))return"";const l=ebLeft(p),t=p.ebA>0?`خصم التسجيل المبكر: ${sar(p.ebA)} لأول ${p.ebN} طلاب`:`خصم ${p.ebP}% لأول ${p.ebN} طالب`;return l?`<div class="ebn">${t} · باقي ${l}${suf||""}</div>`:`<div class="ebn gone"><s>${t}</s> <b>انتهى العدد</b></div>`};
-const card=p=>{const end=p.ended,eb=ebLeft(p),low=!end&&p.left<=8,w=A[p.a],full=end||p.left<=0;return `<article class="pc">
+const FEW=8,FEWT="لم يتبقى إلا القليل";/* 8 مقاعد أو أقل: نكتب الجملة بدون عدد */
+const ebNote=p=>{if(!ebOn(p))return"";const l=ebLeft(p),t=p.ebA>0?`خصم التسجيل المبكر: ${sar(p.ebA)} لأول ${p.ebN} طلاب`:`خصم ${p.ebP}% لأول ${p.ebN} طالب`;return l?`<div class="ebn">${t}${l<=FEW?` · <b>${FEWT}</b>`:""}</div>`:`<div class="ebn gone"><s>${t}</s> <b>انتهى العدد</b></div>`};
+const card=p=>{const end=p.ended,eb=ebLeft(p),low=!end&&p.left<=FEW,w=A[p.a],full=end||p.left<=0;return `<article class="pc">
  <button class="pi" data-v="${p.id}" aria-label="تفاصيل ${p.n}">${p.img?`<span class="pbg" style="background-image:url('${esc(p.img)}')"></span><img class="pimg" src="${esc(p.img)}" alt="" loading="lazy">`:art(p.t)}${end?`<span class="tag e">انتهى</span>`:full?`<span class="tag">مكتمل</span>`:ebOn(p)?`<span class="tag${eb?"":" gone"}">${ebName(p)}</span>`:p.tg&&!/خصم|%|٪/.test(p.tg)?`<span class="tag n">${p.tg}</span>`:""}</button>
  <button class="fav ${fav.includes(p.id)?"on":""}" data-f="${p.id}" aria-label="أضف للمفضلة"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
  <div class="pb"><span class="who" style="background:${w[2]};color:${w[3]}">${TAGE[p.t]?"":w[0]+" · "}${p.age.replace(/ – /,"–")}${/\d/.test(p.age)?" سنة":""}</span><h3>${p.n}</h3>
  <div class="meta"><span>${p.d}</span><span>${p.len}</span><span>${locHtml(p)}</span></div>${RT[p.id]?`<div class="rt"><span>★</span> ${(RT[p.id].s/RT[p.id].n).toFixed(1)} <small>(${RT[p.id].n} تقييم)</small></div>`:""}
- ${end?`<div class="seat">برنامج سابق أقمناه</div>`:full||low?`<div class="seat ${low?"low":""}">${full?"اكتملت المقاعد":"باقي "+p.left+" مقاعد فقط"}</div>`:""}
+ ${end?`<div class="seat">برنامج سابق أقمناه</div>`:full||low?`<div class="seat ${low?"low":""}">${full?"اكتملت المقاعد":FEWT}</div>`:""}
  ${end||!p.p?"":`<div class="pr"><b>${sar(eb?ebPrice(p):p.p)}</b>${eb?`<s>${sar(p.p)}</s>`:""}${p.unit?`<small>${p.unit}</small>`:""}</div>${full?"":ebNote(p)}`}
  <button class="btn bl add" data-add="${p.id}" ${full?"disabled":""}>${end?"انتهى البرنامج":full?"مكتمل":"احجز الآن"}</button></div></article>`};
 const nAr=t=>String(t||"").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/[«»"'()،,.\-–]/g," ").replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).toLowerCase().replace(/\s+/g," ").trim();
@@ -343,7 +344,7 @@ const openP=id=>{
  $("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="im${p.img?" po":""}">${pic(p)}</div><div class="in"><span class="who" style="background:${w[2]};color:${w[3]}">${TAGE[p.t]?p.age+" سنة":w[0]+" · "+p.age}</span><h3>${p.n}</h3><p style="margin:0">${p.x}</p>
  <div class="meta" style="font-size:15px"><span><b>الموعد:</b> ${p.d}</span><span><b>المدة:</b> ${p.len}</span><span><b>المكان:</b> ${locHtml(p)}${p.map?" (اضغط لفتح الخريطة)":""}</span></div>
  ${p.inc.length?`<b>يشمل البرنامج:</b><ul>${p.inc.map(i=>`<li>${i}</li>`).join("")}</ul>`:""}
- ${p.ended||!p.p?"":`<div class="pr"><b style="font-size:24px">${sar(ebLeft(p)?ebPrice(p):p.p)}</b>${ebLeft(p)?`<s>${sar(p.p)}</s>`:""}<small>${p.unit||"للمشارك"}</small></div>${ebNote(p," مقعد بالخصم")}`}
+ ${p.ended||!p.p?"":`<div class="pr"><b style="font-size:24px">${sar(ebLeft(p)?ebPrice(p):p.p)}</b>${ebLeft(p)?`<s>${sar(p.p)}</s>`:""}<small>${p.unit||"للمشارك"}</small></div>${ebNote(p)}`}
  ${p.ended?`<p class="msg">هذا برنامج سابق أقمناه، تابعنا لمعرفة موعد النسخة القادمة.</p>`:p.left>0?`<div>عدد المشاركين: <div class="qty"><button id="mp" aria-label="زيادة">+</button><span id="mn">1</span><button id="mm" aria-label="إنقاص">−</button></div></div>
  <button class="btn bl" id="madd">أضف لسلة الحجوزات</button><button class="btn" id="mbuy">احجز مباشرة</button>`:`<p class="msg no">اكتملت المقاعد في هذا البرنامج.</p>`}</div>`;
  $("#modal").classList.add("on");$("#ov").classList.add("on");
@@ -1024,6 +1025,18 @@ $("#admin").addEventListener("change",e=>{const id=e.target.id;if(id==="ffMode")
 /* ===== routing ===== */
 const route=()=>{if(/^#(pay|rate)-/.test(location.hash)){if(document.body.classList.contains("adm"))document.body.classList.remove("adm");checkHash();return}const adm=location.hash==="#admin";document.body.classList.toggle("adm",adm);if(adm){closeAll();window.scrollTo(0,0);drawAdmin()}};
 window.addEventListener("hashchange",route);
+/* النسخة الجديدة من الموقع تركب لحالها: نشيّك عند تغيير القسم أو الرجوع للصفحة وكل 10 دقايق.
+   ما نحدّث أبدًا وأحد يكتب أو يحجز أو فاتح نافذة، ونرجّعه لنفس القسم ونفس المكان */
+const APPV=((document.querySelector('script[src*="app.js?v="]')||{}).src||"").split("?v=")[1]||"";
+let newV="",verAt=0,typed=false;
+document.addEventListener("input",()=>{typed=true},true);
+const verBusy=()=>typed||!!PM||!!BC||$("#drawer").classList.contains("on")||$("#modal").classList.contains("on")||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")||[...document.querySelectorAll('input[type="file"]')].some(i=>i.files.length)||/^#(pay|rate)-/.test(location.hash);
+const verGo=()=>{if(!newV||newV===APPV||verBusy())return;try{if(sessionStorage.getItem("nf_rl")===newV)return;sessionStorage.setItem("nf_rl",newV);sessionStorage.setItem("nf_at",JSON.stringify({y:window.scrollY,tab:document.body.classList.contains("adm")?tab:"",t:Date.now()}))}catch(e){return}location.reload()};
+const verChk=async()=>{if(!APPV||document.hidden)return;if(newV&&newV!==APPV)return verGo();if(Date.now()-verAt<3e4)return;verAt=Date.now();try{const x=await fetch("/index.html",{cache:"no-cache"});if(!x.ok)return;const m=(await x.text()).match(/app\.js\?v=(\w+)/);if(m){newV=m[1];verGo()}}catch(e){}};
+document.addEventListener("click",e=>{const t=e.target.closest('[data-tab],a[href^="#"],[data-f],#types button');if(!t)return;if(t.dataset.tab)typed=false;setTimeout(verChk,50)});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)verChk()});
+setInterval(verChk,6e5);
+try{const o=JSON.parse(sessionStorage.getItem("nf_at")||"null");sessionStorage.removeItem("nf_at");if(o&&Date.now()-o.t<3e4){if(o.tab)tab=o.tab;let n=0;const go=()=>{window.scrollTo(0,o.y);if(++n<12&&Math.abs(window.scrollY-o.y)>4)setTimeout(go,300)};if(o.y>0)setTimeout(go,400)}}catch(e){}
 
 /* ===== boot: local demo first, then live data ===== */
 const H=36e5,now=Date.now(),ln=(pid,n,a,count,price)=>({pid,n,a,count,price});
