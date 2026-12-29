@@ -99,14 +99,18 @@ const noteSent = (k) => { sentLog = sentLog.filter(x => x.t > Date.now() - 48 * 
 const sentIn = (ms) => sentLog.filter(x => x.t > Date.now() - ms).length;
 const wasSent = (phone, text) => { const k = sentKey(phone, text); return sentLog.some(x => x.k === k); };   // نفس النص لنفس الرقم خلال 48 ساعة
 const canSend = () => !paused && !leaving && st.state === 'ready' && sentIn(864e5) < DAY_MAX && sentIn(36e5) < HOUR_MAX;
-// حدود الإعلان العام لحاله (بطلب الإدارة): يتقسم على أيام وما ينرسل بعد 10 بالليل. باقي الرسائل ما تتأثر
+// حدود الإعلان العام لحاله (بطلب الإدارة): ما ينرسل لأحد بعد 10 بالليل، والعدد اليومي وبالساعة لمن ما بيننا وبينهم محادثة بس.
+// اللي بيننا وبينهم محادثة سريع بدون حد. باقي الرسائل ما تتأثر
 const GEN_DAY = 50, GEN_HOUR = 10, GEN_HOURS = [9, 22], GENLOG = 'general_log.json';
 let genLog; try { genLog = JSON.parse(fs.readFileSync(GENLOG, 'utf8')); } catch (e) { genLog = sentLog.map(x => x.t); }   // أول مرة: نحسب كل اللي انرسل اليوم
 const ksaDay = (t) => Math.floor((t + 3 * 36e5) / 864e5);
 const noteGen = () => { genLog = genLog.filter(t => t > Date.now() - 48 * 36e5); genLog.push(Date.now()); try { fs.writeFileSync(GENLOG, JSON.stringify(genLog)); } catch (e) {} };
-const genWait = () => {   // فاضي = مسموح الإرسال الحين
+const onlyNew = {};   // صفوف ما بقى فيها إلا أشخاص بدون محادثة سابقة
+const genWait = (known) => {   // فاضي = مسموح الإرسال الحين
   const now = Date.now(), h = new Date(now + 3 * 36e5).getUTCHours();
-  if (h >= GEN_HOURS[1] || genLog.filter(t => ksaDay(t) === ksaDay(now)).length >= GEN_DAY) return 'يكمل بكرة 9 الصبح';
+  if (h >= GEN_HOURS[1]) return 'يكمل بكرة 9 الصبح';
+  if (known) return h < GEN_HOURS[0] ? 'يكمل 9 الصبح' : '';
+  if (genLog.filter(t => ksaDay(t) === ksaDay(now)).length >= GEN_DAY) return 'يكمل بكرة 9 الصبح';
   if (h < GEN_HOURS[0]) return 'يكمل 9 الصبح';
   return genLog.filter(t => t > now - 36e5).length >= GEN_HOUR ? 'يكمل بعد شوي' : '';
 };
@@ -349,7 +353,7 @@ async function handleAds(onlyPrograms) {
     const targeted = isProg(ad);
     // بدون أرقام محددة = إعلان لكل العملاء. نعلّم الصف بدل تركه «جاهز» حتى لا ينطلق فجأة إذا انفتح القفل
     if (!targeted && !ADS_ENABLED) { await post({ action: 'adstatus', row: ad.row, status: 'موقوف مؤقتًا', progress: 'المرسل لهم محفوظين، يكمل من حيث وقف' }); continue; }
-    if (!targeted && (adPaused || genWait())) continue;   // الصف يبقى «جاهز» ويكمل على الباقي إذا شغّلته الإدارة
+    if (!targeted && (adPaused || genWait(!onlyNew[ad.row]))) continue;   // الصف يبقى «جاهز» ويكمل على الباقي إذا شغّلته الإدارة
     if (targeted && !PROGRAM_MSGS) continue;
     // صورة مرفوعة من لوحة الإدارة (fs:معرّف) أو اسم ملف داخل مجلد الإعلانات
     let media = null;
@@ -373,6 +377,7 @@ async function handleAds(onlyPrograms) {
     if (!targeted) {   // اللي كلّمونا أول، وبعدهم الباقين
       talked = await talkedSet(todo.map(c => c.phone));
       const yes = todo.filter(c => talked.has(c.phone)), no = todo.filter(c => !talked.has(c.phone));
+      onlyNew[ad.row] = !yes.length; if (!yes.length && genWait()) continue;
       todo.splice(0, todo.length, ...yes, ...no); console.log('الإعلان العام: بيننا محادثة', yes.length, '| بدون محادثة', no.length);
     }
     let ok = done.size, bad = 0, turn = 0, stopped = false, held = false;
@@ -381,13 +386,13 @@ async function handleAds(onlyPrograms) {
       await handleAuto(); await handleBookings();
       if (!targeted && turn++ % 3 === 2) await handleAds(true);   // رسالة برنامج جديدة ما تنتظر الإعلان العام لين يخلص
       if (!targeted && adPaused) { stopped = true; break; }
-      const gw = targeted ? '' : genWait();
-      if (gw) { await post({ action: 'adstatus', row: ad.row, status: 'جاهز', progress: ok + ' من ' + all.length + ' (' + gw + ')' }); console.log('الإعلان العام:', gw); held = true; break; }
+      const gw = targeted ? '' : genWait(talked.has(c.phone));
+      if (gw) { await post({ action: 'adstatus', row: ad.row, status: 'جاهز', progress: ok + ' من ' + all.length + ' (' + gw + ')' }); console.log('الإعلان العام:', gw); held = true; if (!talked.has(c.phone)) onlyNew[ad.row] = true; break; }
       if (!canSend() || !msgHour()) { await post({ action: 'adstatus', row: ad.row, status: 'جاهز', progress: ok + ' من ' + all.length + ' (يكمل لاحقًا)' }); return; }   // إيقاف أو وصلنا الحد: الباقي يكمل بعدين
       const text = ad.text.replace(/\{الاسم\}/g, c.name || '').trim() + (targeted ? '' : AD_FOOTER);   // رسائل البرامج بدون سطر الإيقاف
       const info = { phone: c.phone, name: c.name || '', type: targeted ? 'رسالة برنامج' : 'إعلان', prog: ad.prog || '', text };
       try {
-        if (await deliver(info, media)) { ok++; if (!targeted) noteGen(); } else bad++;
+        if (await deliver(info, media)) { ok++; if (!targeted && !talked.has(c.phone)) noteGen(); } else bad++;
         fs.appendFileSync(log, c.phone + '\n');
       } catch (e) { bad++; console.log('فشل رسالة برنامج', e.message); }
       if ((ok + bad) % 10 === 0) await post({ action: 'adstatus', row: ad.row, status: targeted ? 'جارٍ الإرسال' : 'جاهز', progress: ok + ' من ' + all.length + (targeted ? '' : ' (جارٍ الإرسال)') });
