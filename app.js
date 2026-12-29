@@ -1023,12 +1023,13 @@ $("#admin").addEventListener("change",e=>{const id=e.target.id;if(id==="ffMode")
  document.addEventListener("click",e=>{if(!e.target.closest("#mnav,#menuBtn"))setM(false)});}
 
 /* ===== routing ===== */
-const route=()=>{if(/^#(pay|rate)-/.test(location.hash)){if(document.body.classList.contains("adm"))document.body.classList.remove("adm");checkHash();return}const adm=location.hash==="#admin";document.body.classList.toggle("adm",adm);if(adm){closeAll();window.scrollTo(0,0);drawAdmin()}};
+let typed=false;
+const route=()=>{if(location.hash==="#admin-bookings"){tab="bookings";typed=false;history.replaceState(null,"","#admin")}if(/^#(pay|rate)-/.test(location.hash)){if(document.body.classList.contains("adm"))document.body.classList.remove("adm");checkHash();return}const adm=location.hash==="#admin";document.body.classList.toggle("adm",adm);if(adm){closeAll();window.scrollTo(0,0);drawAdmin()}};
 window.addEventListener("hashchange",route);
 /* النسخة الجديدة من الموقع تركب لحالها: نشيّك عند تغيير القسم أو الرجوع للصفحة وكل 10 دقايق.
    ما نحدّث أبدًا وأحد يكتب أو يحجز أو فاتح نافذة، ونرجّعه لنفس القسم ونفس المكان */
 const APPV=((document.querySelector('script[src*="app.js?v="]')||{}).src||"").split("?v=")[1]||"";
-let newV="",verAt=0,typed=false;
+let newV="",verAt=0;
 document.addEventListener("input",()=>{typed=true},true);
 const verBusy=()=>typed||!!PM||!!BC||$("#drawer").classList.contains("on")||$("#modal").classList.contains("on")||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")||[...document.querySelectorAll('input[type="file"]')].some(i=>i.files.length)||/^#(pay|rate)-/.test(location.hash);
 const verGo=()=>{if(!newV||newV===APPV||verBusy())return;try{if(sessionStorage.getItem("nf_rl")===newV)return;sessionStorage.setItem("nf_rl",newV);sessionStorage.setItem("nf_at",JSON.stringify({y:window.scrollY,tab:document.body.classList.contains("adm")?tab:"",t:Date.now()}))}catch(e){return}location.reload()};

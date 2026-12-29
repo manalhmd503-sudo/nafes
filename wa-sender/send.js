@@ -205,6 +205,7 @@ async function runCmd(c) {
     catch (e) { return setState({ msg: 'تعذّر إصدار الرمز، استخدم الباركود أو حاول بعد دقيقة' }); }
   }
   if (c.act === 'test') {
+    setAdmin(c.phone);
     if (st.state !== 'ready') return setState({ msg: 'الواتساب غير متصل' });
     if (paused) return sync();
     if (!c.phone) return setState({ msg: 'رقم الإدارة غير مضبوط في السكربت' });
@@ -293,6 +294,20 @@ async function loadMedia(image) {
   if (m) mediaCache[image] = m;
   return m;
 }
+// إشعار لجوال الإدارة عند كل حجز جديد (مرة وحدة لكل حجز). رقم الإدارة سري وما ينكتب هنا:
+// نتعلمه من أمر «رسالة تجربة» أو من الملخص اليومي، ونحفظه على السيرفر بس
+const ADMINF = 'admin_phone.txt', NOTIF = 'notified.json';
+let adminPhone = ''; try { adminPhone = normPhone(fs.readFileSync(ADMINF, 'utf8').trim()); } catch (e) {}
+const setAdmin = (p) => { p = normPhone(p || ''); if (!p || p === adminPhone) return; adminPhone = p; try { fs.writeFileSync(ADMINF, p, { mode: 0o600 }); } catch (e) {} };
+let notified = []; try { notified = JSON.parse(fs.readFileSync(NOTIF, 'utf8')); } catch (e) {}
+async function notifyAdmin(info, reached) {
+  if (!adminPhone || !/^NF-\d+$/.test(info.ref || '') || !/^(حجز|تأكيد الحجز)$/.test(info.type) || notified.includes(info.ref) || !canSend()) return;
+  notified = notified.concat(info.ref).slice(-500); try { fs.writeFileSync(NOTIF, JSON.stringify(notified)); } catch (e) {}
+  const stu = (info.text.match(/الطالب\s+([^\n]{2,60})/) || [])[1], prog = (info.text.match(/NF-\d+\s+في\s+([^\n]{2,60})/) || [])[1];
+  const text = ['🔔 حجز جديد في موقع نافس', '', stu && 'الطالب: ' + stu.trim(), prog && 'البرنامج: ' + prog.trim(), 'رقم الحجز: ' + info.ref, 'جوال ولي الأمر: 0' + info.phone.replace(/^966/, ''),
+    'الدفع: ' + (info.type === 'حجز' ? 'ما وصل الإيصال للحين' : 'مدفوع أو وصل الإيصال'), !reached && 'تنبيه: رسالة الواتساب ما وصلت ولي الأمر، كلّمه.', '', 'افتح الحجوزات:', 'https://nafesfun.com/#admin-bookings'].filter(x => x !== undefined && x !== false).join('\n');
+  try { await deliver({ phone: adminPhone, type: 'إشعار حجز', ref: info.ref, text }); } catch (e) { console.log('تعذّر إشعار الإدارة:', e.message); }
+}
 async function handleAuto() {
   if (!canSend()) return;
   const list = await getJson('auto');
@@ -301,10 +316,13 @@ async function handleAuto() {
     if (!canSend()) return;
     if (!a || !a.row || !a.text || !a.phone) continue;   // السكربت القديم يرجّع قائمة ثانية: نتجاهلها
     const info = { phone: normPhone(a.phone), type: a.type || '', ref: a.ref || '', text: a.text };
+    if (info.type === 'الملخص اليومي') setAdmin(info.phone);
+    let reached = false;
     try {
       let media = null; try { media = await loadMedia(a.image); } catch (e) { console.log('تعذّر تحميل الصورة', e.message); }
-      await post({ action: 'automark', row: a.row, status: await deliver(info, media) ? 'أُرسلت' : 'الرقم ليس على واتساب' });
+      await post({ action: 'automark', row: a.row, status: (reached = await deliver(info, media)) ? 'أُرسلت' : 'الرقم ليس على واتساب' });
     } catch (e) { console.log('فشل', a.row, e.message); await post({ action: 'automark', row: a.row, status: 'فشل: ' + String(e.message).slice(0, 60) }); }
+    await notifyAdmin(info, reached);
     await gap(AUTO_GAP);
   }
 }
