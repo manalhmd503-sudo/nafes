@@ -182,9 +182,10 @@ async function runCmd(c) {
   if (!c.id || c.id === lastCmd) return;
   lastCmd = String(c.id).slice(0, 40); try { fs.writeFileSync(LASTCMD, lastCmd); } catch (e) {}
   if (Date.now() - Number(c.at || 0) > 10 * 60e3) return;   // أمر قديم
-  console.log('أمر من لوحة الإدارة:', c.act);
+  console.log('أمر من لوحة الإدارة:', String(c.act).slice(0, 12));
   fast = Date.now() + 15 * 60e3;
   if (c.act === 'wake') return;   // صفحة الاتصال مفتوحة: حدّث الباركود أول بأول
+  if (/^push:[\w-]{50,1500}$/.test(c.act)) return addSub(c.act.slice(5));
   if (c.act === 'pause') { setPaused('من لوحة الإدارة'); return sync(); }
   if (c.act === 'resume') { failRun = 0; setPaused(''); return sync(); }
   if (c.act === 'adpause') { setAdPaused(true); return sync(); }
@@ -300,11 +301,64 @@ const ADMINF = 'admin_phone.txt', NOTIF = 'notified.json';
 let adminPhone = ''; try { adminPhone = normPhone(fs.readFileSync(ADMINF, 'utf8').trim()); } catch (e) {}
 const setAdmin = (p) => { p = normPhone(p || ''); if (!p || p === adminPhone) return; adminPhone = p; try { fs.writeFileSync(ADMINF, p, { mode: 0o600 }); } catch (e) {} };
 let notified = []; try { notified = JSON.parse(fs.readFileSync(NOTIF, 'utf8')); } catch (e) {}
+// إشعار التطبيق (Web Push): المفتاح الخاص ينولد على السيرفر ويبقى فيه، والموقع ياخذ العام بس
+const C = require('crypto'), VAPF = 'vapid.json', SUBF = 'push_subs.json', PUSHF = 'pushed.json';
+const b64 = (b) => Buffer.from(b).toString('base64url'), ub = (t) => Buffer.from(String(t), 'base64url');
+let vapid; try { vapid = JSON.parse(fs.readFileSync(VAPF, 'utf8')); } catch (e) {}
+if (!vapid || !vapid.d) { const k = C.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey.export({ format: 'jwk' }); vapid = { kty: k.kty, crv: k.crv, x: k.x, y: k.y, d: k.d }; fs.writeFileSync(VAPF, JSON.stringify(vapid), { mode: 0o600 }); }
+const vapPub = b64(Buffer.concat([Buffer.from([4]), ub(vapid.x), ub(vapid.y)]));
+let subs = []; try { subs = JSON.parse(fs.readFileSync(SUBF, 'utf8')); } catch (e) {}
+const saveSubs = () => { try { fs.writeFileSync(SUBF, JSON.stringify(subs), { mode: 0o600 }); } catch (e) {} };
+let pushed = []; try { pushed = JSON.parse(fs.readFileSync(PUSHF, 'utf8')); } catch (e) {}
+const pushHost = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && /^(web\.push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[\w-]+\.notify\.windows\.com)$/.test(x.hostname) ? x.origin : ''; } catch (e) { return ''; } };
+// تشفير aes128gcm حسب RFC 8291
+function pushEnc(plain, p256dh, auth, asPriv, salt) {
+  const ua = ub(p256dh), dh = C.createECDH('prime256v1'); if (asPriv) dh.setPrivateKey(asPriv); else dh.generateKeys();
+  const as = dh.getPublicKey(); salt = salt || C.randomBytes(16);
+  const hk = (ikm, sl, info, n) => Buffer.from(C.hkdfSync('sha256', ikm, sl, info, n));
+  const ikm = hk(dh.computeSecret(ua), ub(auth), Buffer.concat([Buffer.from('WebPush: info\0'), ua, as]), 32);
+  const c = C.createCipheriv('aes-128-gcm', hk(ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16), hk(ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12));
+  const body = Buffer.concat([c.update(Buffer.concat([Buffer.from(plain), Buffer.from([2])])), c.final(), c.getAuthTag()]);
+  return Buffer.concat([salt, Buffer.from([0, 0, 16, 0, as.length]), as, body]);
+}
+async function pushTo(sub, msg) {
+  const h = b64(JSON.stringify({ typ: 'JWT', alg: 'ES256' })) + '.' + b64(JSON.stringify({ aud: pushHost(sub.e), exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://nafesfun.com' }));
+  const sig = C.sign('sha256', Buffer.from(h), { key: C.createPrivateKey({ key: vapid, format: 'jwk' }), dsaEncoding: 'ieee-p1363' });
+  const r = await within(fetch(sub.e, { method: 'POST', headers: { TTL: '86400', Urgency: 'high', 'Content-Type': 'application/octet-stream', 'Content-Encoding': 'aes128gcm', Authorization: 'vapid t=' + h + '.' + b64(sig) + ', k=' + vapPub }, body: pushEnc(JSON.stringify(msg), sub.p, sub.a) }), 20000);
+  if (r.status === 404 || r.status === 410) { subs = subs.filter(x => x.e !== sub.e); saveSubs(); }   // الجهاز لغى الإشعارات
+  if (!r.ok) console.log('إشعار التطبيق:', r.status, (await r.text().catch(() => '')).slice(0, 100));
+  return r.ok;
+}
+async function pushAll(msg) { let n = 0; for (const x of [...subs]) { try { if (await pushTo(x, msg)) n++; } catch (e) { console.log('إشعار التطبيق:', e.message); } } return n; }
+async function addSub(t) {
+  let x; try { x = JSON.parse(ub(t).toString('utf8')); } catch (e) { return; }
+  if (!x || !pushHost(x.e) || String(x.e).length > 700 || ub(x.p).length !== 65 || ub(x.a).length !== 16) return console.log('اشتراك إشعارات غير صالح');
+  const old = subs.some(y => y.e === x.e); subs = subs.filter(y => y.e !== x.e).concat({ e: x.e, p: x.p, a: x.a }).slice(-5); saveSubs();
+  if (!old || x.t) await pushTo(subs[subs.length - 1], { t: 'نافس', b: 'الإشعارات اشتغلت ✓ بيوصلك تنبيه مع كل حجز جديد.', k: 'test' });
+}
+const bookInfo = (i) => /^NF-\d+$/.test(i.ref || '') && /^(حجز|تأكيد الحجز)$/.test(i.type || '');
+const pick = (t) => ({ stu: ((t.match(/الطالب\s+([^\n]{2,60})/) || [])[1] || '').trim(), prog: ((t.match(/NF-\d+\s+في\s+([^\n]{2,60})/) || [])[1] || '').trim() });
+const pushing = {};
+async function pushBook(info) {   // يرجع true إذا وصل إشعار التطبيق لجهاز واحد على الأقل
+  if (!subs.length || !bookInfo(info)) return false;
+  if (pushed.includes(info.ref)) return true;
+  if (pushing[info.ref]) return pushing[info.ref];
+  return pushing[info.ref] = (async () => {
+    const x = pick(info.text), n = await pushAll({ t: '🔔 حجز جديد' + (x.prog ? ' في ' + x.prog : ''), b: [x.stu, info.type === 'حجز' ? 'ما وصل الإيصال للحين' : 'مدفوع أو وصل الإيصال', info.ref].filter(Boolean).join(' · '), k: info.ref });
+    if (n) { pushed = pushed.concat(info.ref).slice(-500); try { fs.writeFileSync(PUSHF, JSON.stringify(pushed)); } catch (e) {} }
+    delete pushing[info.ref]; return n > 0;
+  })();
+}
+// إشعار التطبيق يشتغل حتى لو الواتساب مفصول أو الإرسال موقوف
+setInterval(async () => { if (!subs.length || leaving || canSend()) return; try { const l = await getJson('auto'); if (Array.isArray(l)) for (const a of l) if (a && a.text) await pushBook({ ref: a.ref, type: a.type, text: String(a.text) }); } catch (e) {} }, 60e3);
+setTimeout(() => { logQ.vapidpub01 = { id: 'vapidpub01', type: 'مفتاح الإشعارات', text: vapPub }; }, 5000);
+
 async function notifyAdmin(info, reached) {
-  if (!adminPhone || !/^NF-\d+$/.test(info.ref || '') || !/^(حجز|تأكيد الحجز)$/.test(info.type) || notified.includes(info.ref) || !canSend()) return;
+  if (await pushBook(info)) return;   // وصله إشعار التطبيق: ما نكررها بالواتساب
+  if (!adminPhone || !bookInfo(info) || notified.includes(info.ref) || !canSend()) return;
   notified = notified.concat(info.ref).slice(-500); try { fs.writeFileSync(NOTIF, JSON.stringify(notified)); } catch (e) {}
-  const stu = (info.text.match(/الطالب\s+([^\n]{2,60})/) || [])[1], prog = (info.text.match(/NF-\d+\s+في\s+([^\n]{2,60})/) || [])[1];
-  const text = ['🔔 حجز جديد في موقع نافس', '', stu && 'الطالب: ' + stu.trim(), prog && 'البرنامج: ' + prog.trim(), 'رقم الحجز: ' + info.ref, 'جوال ولي الأمر: 0' + info.phone.replace(/^966/, ''),
+  const { stu, prog } = pick(info.text);
+  const text = ['🔔 حجز جديد في موقع نافس', '', stu ? 'الطالب: ' + stu : false, prog ? 'البرنامج: ' + prog : false, 'رقم الحجز: ' + info.ref, 'جوال ولي الأمر: 0' + info.phone.replace(/^966/, ''),
     'الدفع: ' + (info.type === 'حجز' ? 'ما وصل الإيصال للحين' : 'مدفوع أو وصل الإيصال'), !reached && 'تنبيه: رسالة الواتساب ما وصلت ولي الأمر، كلّمه.', '', 'افتح الحجوزات:', 'https://nafesfun.com/#admin-bookings'].filter(x => x !== undefined && x !== false).join('\n');
   try { await deliver({ phone: adminPhone, type: 'إشعار حجز', ref: info.ref, text }); } catch (e) { console.log('تعذّر إشعار الإدارة:', e.message); }
 }
