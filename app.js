@@ -117,7 +117,7 @@ document.addEventListener("click",e=>{
 const ebOn=p=>(p.ebA>0||p.ebP>0)&&p.ebN>0&&!p.ended,ebLeft=p=>ebOn(p)?Math.max(0,p.ebN-(p.seat-p.left)):0,ebPrice=p=>p.ebA>0?p.ebA:Math.round(p.p*(1-p.ebP/100)*100)/100;
 const ebName=p=>p.ebA>0?"خصم التسجيل المبكر":`خصم ${p.ebP}%`;
 const FEW=8,FEWT="لم يتبقى إلا القليل";/* 8 مقاعد أو أقل: نكتب الجملة بدون عدد */
-const ebNote=p=>{if(!ebOn(p))return"";const l=ebLeft(p),t=p.ebA>0?`خصم التسجيل المبكر: ${sar(p.ebA)} لأول ${p.ebN} طلاب`:`خصم ${p.ebP}% لأول ${p.ebN} طالب`;return l?`<div class="ebn">${t}${l<=FEW?` · <b>${FEWT}</b>`:""}</div>`:`<div class="ebn gone"><s>${t}</s> <b>انتهى العدد</b></div>`};
+const ebNote=p=>{if(!ebOn(p))return"";const l=ebLeft(p),t=p.ebA>0?`التسجيل المبكر: ${p.ebA}`:`التسجيل المبكر: خصم ${p.ebP}%`;return l?`<div class="ebn"><b style="display:block">${t}</b>${l<=FEW?"<span style=\"display:block\">لم يتبقى منه إلا القليل 🚨</span>":""}</div>`:`<div class="ebn gone"><s>${t}</s> <b>انتهى العدد</b></div>`};
 const card=p=>{const end=p.ended,eb=ebLeft(p),low=!end&&p.left<=FEW,w=A[p.a],full=end||p.left<=0;return `<article class="pc">
  <button class="pi" data-v="${p.id}" aria-label="تفاصيل ${p.n}">${p.img?`<span class="pbg" style="background-image:url('${esc(p.img)}')"></span><img class="pimg" src="${esc(p.img)}" alt="" loading="lazy">`:art(p.t)}${end?`<span class="tag e">انتهى</span>`:full?`<span class="tag">مكتمل</span>`:ebOn(p)?`<span class="tag${eb?"":" gone"}">${ebName(p)}</span>`:p.tg&&!/خصم|%|٪/.test(p.tg)?`<span class="tag n">${p.tg}</span>`:""}</button>
  <button class="fav ${fav.includes(p.id)?"on":""}" data-f="${p.id}" aria-label="أضف للمفضلة"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
