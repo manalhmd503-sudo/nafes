@@ -37,6 +37,11 @@
       });
     }).catch(function () { return null; });
   };
+  // صاحب البصمة بدون ما نغيّر الربط (نحتاجه لجمع رصيد طالبين مسجلين بحسابين بنفس الرقم)
+  cfg.ownerOf = function (h) {
+    if (!HX.test(h || "")) return Promise.resolve(null);
+    return owner.then(function () { return fs.doc("lk/" + h).get(); }).then(function (d) { var o = d.exists && d.data().uid; return typeof o === "string" && o ? o : null; }).catch(function () { return null; });
+  };
   cfg.saveHash = function (h, o) {
     if (!HX.test(h || "") || !o) return Promise.resolve();
     return fs.doc("lk/" + h).get().then(function (d) { if (!d.exists) return fs.doc("lk/" + h).set({ uid: o }); }).catch(function () {});

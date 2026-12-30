@@ -60,9 +60,37 @@ const nk=n=>nAr(n).replace(/ /g,"");
 const pStart=r=>{const s=String(r&&r.ds||"");if(!/^\d{8}$/.test(s))return 0;const m=/^(\d{1,2}):(\d{2})$/.exec(String(r.t1||""));return Date.UTC(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8),(m?+m[1]:8)-3,m?+m[2]:0)};
 const dueOf=(at,pids)=>{const st=pids.map(k=>pStart(rawById(k))).filter(x=>x>at);const s=st.length?Math.min(...st):0;return{due:s?Math.min(at+48*36e5,s):at+48*36e5,soon:!!s&&s<at+24*36e5}};
 let CRED=null,unCred=null;const subCred=()=>{if(unCred){try{unCred()}catch(e){}unCred=null}CRED=null;if(uid&&db&&!isAdmin)unCred=db.doc("credit/"+uid).onSnapshot(s=>{CRED=s.exists?s.data():null;softCart()},()=>{})};
-const credBal=(g,items,key)=>Math.max(0,Math.round(((g||[]).filter(x=>x&&x.n===key).reduce((t,x)=>t+num(x.amt),0)-(items||[]).filter(b=>b&&!OFF(b.status)).reduce((t,b)=>t+num(b.cr&&b.cr[key]),0))*100)/100);
-const credFor=(amount)=>{const g=CRED&&CRED.g;if(!g||!g.length||amount<=0)return{used:0,cr:{}};const keys=[...new Set(STU.map(s=>nk(s.name)).filter(Boolean))],share=amount/Math.max(1,STU.length),cr={};let used=0;
- for(const k of keys){const n=STU.filter(s=>nk(s.name)===k).length,b=Math.min(credBal(g,mine,k),share*n,amount-used);if(b>0){cr[k]=Math.round(b*100)/100;used+=cr[k]}}return{used:Math.round(used*100)/100,cr}};
+const credBal=(g,items,key,x)=>Math.max(0,Math.round(((g||[]).filter(x=>x&&x.n===key).reduce((t,x)=>t+num(x.amt),0)-(items||[]).filter(b=>b&&!OFF(b.status)).reduce((t,b)=>t+num(b.cr&&b.cr[key]),0)-(Array.isArray(x)?x:[]).filter(v=>v&&v.k===key).reduce((t,v)=>t+num(v.a),0))*100)/100);
+/* رصيد كل الطلاب في الحجز يتجمع وينخصم من المبلغ كامل. POOL: أرصدتهم، ولو كانوا بأكثر من حساب بنفس الجوال.
+   الخصم من الحساب الأساسي ينكتب في الحجز نفسه (cr)، ومن الحسابات الثانية ينكتب (crx) ومعه قيد x في حسابها */
+let POOL=null,useCr=false;const r2=n=>Math.round(num(n)*100)/100;
+const isCrCode=v=>/^(رصيدي|رصيد)$/.test(nk(String(v||"")));
+const stuKeys=()=>[...new Set(STU.map(s=>nk(s.name)).filter(Boolean))];
+const poolSig=()=>stuKeys().sort().join("|")+"#"+intl(BK_INFO.ph||"");
+const poolOk=()=>!!POOL&&POOL.sig===poolSig();
+const poolSum=()=>poolOk()?r2(POOL.parts.reduce((t,p)=>t+p.a,0)):0;
+const credFor=amount=>{const cr={},crx=[];let used=0;if(poolOk())for(const p of POOL.parts){const b=r2(Math.min(p.a,amount-used));if(!(b>0))continue;used=r2(used+b);if(p.o===uid)cr[p.k]=b;else crx.push({o:p.o,h:p.h,k:p.k,a:b})}return{used,cr,crx}};
+/* يربط الحجز بحساب ولي الأمر، ويجمع رصيد الطلاب من كل حساب بنفس الجوال */
+const gatherCred=async()=>{POOL=null;if(!live||isAdmin||!uid)return;const N=window.NAFES_FB,ph=BK_INFO.ph,sig=poolSig(),own={};
+ const add=(o,h)=>{if(o&&!own[o])own[o]=h};
+ if(N&&N.ownerOf&&N.linkByHash)try{for(const s of STU){if(!String(s.name||"").trim())continue;const h=await stuHash(s.name,ph);add(await N.ownerOf(h),h)}const h=await phHash(ph);add(await N.ownerOf(h),h)}catch(e){}
+ let prim=own[uid]!==undefined||!Object.keys(own).length?uid:Object.keys(own)[0];const keys=stuKeys(),parts=[];
+ // نحتاج بصمة نرجع فيها للحساب الأساسي بعد ما نقرأ الثاني
+ let back=own[prim]||"";if(!back&&N&&N.ownerOf)for(const b of mine){for(const x of stuOf(b)){if(back||!x.name||!b.phone)break;const h=await stuHash(x.name,b.phone);if(await N.ownerOf(h)===prim)back=h}}
+ const read=async(o,h)=>{const c=await db.doc("credit/"+o).get(),g=c.exists&&c.data().g;if(!Array.isArray(g)||!g.length)return;const b=await db.doc("bookings/"+o).get(),d=b.exists?b.data():{};for(const k of keys){const v=credBal(g,Array.isArray(d.items)?d.items:[],k,d.x);if(v>0)parts.push({o,h,k,a:v})}};
+ if(back||prim!==uid)for(const o of Object.keys(own)){if(o===prim)continue;try{await N.linkByHash(own[o]);await read(o,own[o])}catch(e){}}
+ if(N&&back){await N.linkByHash(back)}if(prim!==uid)switchUid(prim);
+ try{await read(prim,back)}catch(e){}
+ parts.sort((x,y)=>(y.o===prim)-(x.o===prim));POOL={sig,back,parts}};
+/* قيد الخصم في الحسابات الثانية قبل حفظ الحجز. لو ما اكتمل الحجز، لوحة الإدارة تشيل القيد وترجع الرصيد */
+const spendX=async item=>{if(!item.crx||!item.crx.length)return;const N=window.NAFES_FB,back=POOL&&POOL.back;try{for(const o of [...new Set(item.crx.map(c=>c.o))]){const l=item.crx.filter(c=>c.o===o);await N.linkByHash(l[0].h);const ref=db.doc("bookings/"+o),s=await ref.get(),x=s.exists&&Array.isArray(s.data().x)?s.data().x:[];await ref.set({x:[...x.filter(v=>v&&v.ref!==item.ref),...l.map(c=>({ref:item.ref,k:c.k,a:c.a}))]},{merge:true})}}finally{if(back)await N.linkByHash(back)}item.crx=item.crx.map(({o,k,a})=>({o,k,a}))};
+/* الإدارة: القيود لازم تطابق الحجوزات. حجز ملغي = يرجع الرصيد، حجز رجع = ينخصم من جديد */
+let BX={},recBusy=false;const reconX=async()=>{if(recBusy)return;recBusy=true;try{const want={};for(const d in BK)for(const b of BK[d])if(b&&Array.isArray(b.crx)&&!OFF(b.status))for(const c of b.crx)if(c&&c.o&&num(c.a)>0)(want[c.o]=want[c.o]||[]).push({ref:b.ref,k:String(c.k),a:r2(c.a)});
+  const sg=l=>l.map(v=>[v.ref,v.k,r2(v.a)].join("~")).sort().join("|");for(const o of new Set([...Object.keys(want),...Object.keys(BX)])){const w=want[o]||[];if(sg(w)!==sg(BX[o]||[]))await db.doc("bookings/"+o).set({x:w},{merge:true})}}catch(e){console.warn("reconX",e)}finally{recBusy=false}};
+let recT=0;const reconSoon=()=>{clearTimeout(recT);recT=setTimeout(reconX,8000)};
+const crNames=()=>poolOk()&&POOL.parts.length>1?" ("+POOL.parts.map(p=>{const s=STU.find(x=>nk(x.name)===p.k);return (s?s.name.trim().split(/\s+/)[0]:"")+" "+p.a}).join(" + ")+")":"";
+const crMsg=amount=>{if(!poolOk())return useCr?["ok","تمام ✓ اكتب اسم الطالب الثلاثي ورقم ولي الأمر، وبنخصم رصيدكم من المبلغ."]:null;const t=poolSum();if(!t)return useCr?["no","ما لقينا رصيد لهذا الاسم والرقم. تأكد منها أو تواصل معنا على واتساب."]:null;const u=credFor(amount).used;return["ok",`رصيدكم ${sar(t)}${esc(crNames())}، خصمنا منه ${sar(u)}${r2(t-u)>0?" ويبقى لكم "+sar(r2(t-u)):""} ✓`]};
+const crMsgHtml=amount=>{const m=crMsg(amount);return m?`<div class="msg ${m[0]}" id="crmsg">${m[1]}</div>`:""};
 const dueTxt=ms=>{const d=new Date(ms);return new Intl.DateTimeFormat("ar-SA-u-nu-latn",{weekday:"long",hour:"numeric",minute:"2-digit",timeZone:"Asia/Riyadh"}).format(d)};
 const todayN=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
 /* مسارات لها أعمار خاصة بها مهما كانت فئة البرنامج */
@@ -179,7 +207,7 @@ const drawMine=()=>{DMODE="mine";$("#dt").textContent="حجوزاتي";$("#items
 const showMine=ref=>{PAYR=ref||"";closeAll();drawMine();$("#drawer").classList.add("on");$("#ov").classList.add("on");$("#items").scrollTop=0};
 const sendReceipt=async()=>{const f=$("#rcp2").files[0],btn=$("#rcB"),ref=PAYR;if(!f)return;btn.disabled=true;btn.textContent="جارٍ الرفع…";$("#rcM").textContent="";
  try{const img=await shrinkImg(f);await db.doc("receipts/"+uid+"_"+ref).set({uid,ref,img,at:Date.now()});
-  const cur=await db.doc("bookings/"+uid).get(),items=(cur.exists&&Array.isArray(cur.data().items)?cur.data().items:mine).map(x=>x.ref===ref?{...x,receipt:true,rcAt:Date.now()}:x);await db.doc("bookings/"+uid).set({items});mine=items;paidPing(uid,ref);
+  const cur=await db.doc("bookings/"+uid).get(),items=(cur.exists&&Array.isArray(cur.data().items)?cur.data().items:mine).map(x=>x.ref===ref?{...x,receipt:true,rcAt:Date.now()}:x);await db.doc("bookings/"+uid).set({items},{merge:true});mine=items;paidPing(uid,ref);
   drawMine();toast("وصلنا الإيصال ✓")}
  catch(e){const b=$("#rcB");if(b){b.disabled=false;b.textContent="إرسال الإيصال"}if($("#rcM"))$("#rcM").textContent=e&&e.msg?e.msg:"تعذّر رفع الإيصال، تأكد من الإنترنت وحاول مرة ثانية."}};
 document.addEventListener("click",e=>{const t=e.target.closest("[data-pay]");if(t){e.preventDefault();showMine(t.dataset.pay);return}if(e.target.id==="rcB")sendReceipt()});
@@ -190,9 +218,9 @@ const drawCart=()=>{DMODE="cart";
  $("#cartN").textContent=count;$("#cartN2").textContent=count;$("#favN").textContent=fav.length;$("#dt").textContent="سلة الحجوزات";
  if(!ids.length){$("#items").innerHTML=`<div class="empty">لم تضف أي برنامج بعد<br><br><button class="btn bl" id="goShop">تصفّح البرامج</button></div>`+mineHtml();$("#foot").innerHTML="";return}
  $("#items").innerHTML=ids.map(k=>{const p=byId(k);return `<div class="ci"><div class="th">${pic(p)}</div><div><h4>${p.n}</h4><small>${p.d}</small><small>عدد المشاركين</small><div class="qty"><button data-q="${k}" data-d="1" aria-label="زيادة">+</button><span>${cart[k]}</span><button data-q="${k}" data-d="-1" aria-label="إنقاص">−</button></div></div><div style="text-align:left"><b>${sar(p.p*cart[k])}</b><br><button class="rm" data-r="${k}">حذف</button></div></div>`}).join("")+mineHtml();
- $("#foot").innerHTML=`<div class="cp"><input id="cpn" placeholder="كود الخصم" value="${esc(coupon||"")}" aria-label="كود الخصم" dir="auto"><button class="btn ln" id="applyC">تطبيق</button></div><div class="msg ${disc?"ok":""}" id="cmsg">${both?`لا يُجمع خصمان في حجز واحد، طبّقنا لك الخصم الأكبر: ${code?"كود "+esc(code):"خصم الإخوة 10%"} ✓`:code?"تم تطبيق الكود "+esc(code)+" ✓":sib?"تم تطبيق خصم الإخوة 10% تلقائيًا ✓":""}</div>
+ $("#foot").innerHTML=`<div class="cp"><input id="cpn" placeholder="كود الخصم" value="${esc(coupon||(useCr?"رصيدي":""))}" aria-label="كود الخصم" dir="auto"><button class="btn ln" id="applyC">تطبيق</button></div><div class="msg ${disc?"ok":""}" id="cmsg">${both?`لا يُجمع خصمان في حجز واحد، طبّقنا لك الخصم الأكبر: ${code?"كود "+esc(code):"خصم الإخوة 10%"} ✓`:code?"تم تطبيق الكود "+esc(code)+" ✓":sib?"تم تطبيق خصم الإخوة 10% تلقائيًا ✓":""}</div>
  ${disc?"":`<div class="msg">سجّل أكثر من مشارك في نفس البرنامج ويُطبَّق خصم 10% تلقائيًا</div>`}<p class="note" style="margin:0;text-align:start">يُطبَّق خصم واحد فقط في الحجز، وهو الأكبر لك.</p>
- <div class="row"><span>المجموع (${count} مشارك)</span><span>${sar(sub)}</span></div>${sib?`<div class="row" style="color:var(--mint)"><span>خصم الإخوة</span><span>− ${sar(sib)}</span></div>`:""}${cdisc?`<div class="row" style="color:var(--mint)"><span>كود ${esc(code)}</span><span>− ${sar(cdisc)}</span></div>`:""}<div class="row t"><span>الإجمالي</span><span>${sar(sub-disc+vat)}</span></div>
+ <div class="row"><span>المجموع (${count} مشارك)</span><span>${sar(sub)}</span></div>${sib?`<div class="row" style="color:var(--mint)"><span>خصم الإخوة</span><span>− ${sar(sib)}</span></div>`:""}${cdisc?`<div class="row" style="color:var(--mint)"><span>كود ${esc(code)}</span><span>− ${sar(cdisc)}</span></div>`:""}<div class="row t"><span>الإجمالي</span><span>${sar(sub-disc+vat)}</span></div>${useCr?crMsgHtml(sub-disc):""}
  <button class="btn" id="next">متابعة الحجز</button>`;
 };
 const openCart=()=>{PAYR="";drawCart();$("#drawer").classList.add("on");$("#ov").classList.add("on")};
@@ -207,6 +235,10 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAll()});
 const paidPing=(u,ref)=>{try{const h=window.NAFES_FB&&window.NAFES_FB.hook;if(!live||!h||!/^NF-\d{5}$/.test(String(ref)))return;fetch(h,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"paid",uid:u,ref})}).catch(()=>{})}catch(e){}};
 const sendHook=it=>{try{const u=window.NAFES_FB&&window.NAFES_FB.hook;if(!u||String(it.ref).indexOf("NF-")!==0)return;
  fetch(u,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({uid:uid||"",ref:it.ref,at:it.at,name:it.name,phone:intl(it.phone),kids:it.kids,count:it.count,total:it.total,tr:it.tr||"",notes:it.notes||"",consent:it.consent===true,programs:(it.lines||[]).map(l=>l.n+" ×"+l.count).join("، ")})}).catch(()=>{})}catch(e){}};
+const applyCr=async(inForm,btn)=>{if(!inForm){drawCart();return}
+ const ok=STU.length&&STU.every(s=>String(s.name).trim().split(/\s+/).filter(Boolean).length>=3)&&/^\d{10,15}$/.test(intl(BK_INFO.ph));
+ if(ok){btn.disabled=true;btn.textContent="جارٍ التأكد…";await gatherCred().catch(()=>{});if(DMODE!=="form")return;readForm()}
+ drawForm();const m=$("#crmsg");if(m)m.scrollIntoView({block:"nearest"})};
 /* ===== booking form: students → payment → receipt ===== */
 let STU=[],BK_INFO={},PAY=null;
 const yrs=n=>n+(n>=3&&n<=10?" سنوات":" سنة");
@@ -218,9 +250,9 @@ const initStu=()=>{const old=STU.filter(s=>cart[s.pid]);const next=[];for(const 
 const syncCart=()=>{const c={};STU.forEach(s=>c[s.pid]=(c[s.pid]||0)+1);cart=c;S("nf_cart",cart);const n=STU.length;$("#cartN").textContent=n;$("#cartN2").textContent=n};
 const readForm=()=>{document.querySelectorAll("[data-sn]").forEach(i=>{const s=STU[+i.dataset.sn];if(s)s.name=i.value});document.querySelectorAll("[data-sa]").forEach(i=>{const s=STU[+i.dataset.sa];if(s)s.age=i.value});document.querySelectorAll("[data-sp]").forEach(i=>{const s=STU[+i.dataset.sp];if(s)s.pid=i.value});
  ["ph","dist","sch","vals","hlth","gnote"].forEach(k=>{const el=$("#f_"+k);if(el)BK_INFO[k]=el.value})};
-const sumHtml=()=>{const{sub,sib,cdisc,code,both,disc,count,ebd}=totals();const ebNm=cartPids().some(k=>ebLeft(byId(k))&&byId(k).ebA>0)?"خصم التسجيل المبكر":"خصم أول الطلاب";return `<div class="cp"><input id="cpn" placeholder="كود الخصم (اختياري)" value="${esc(coupon||"")}" aria-label="كود الخصم" dir="auto"><button class="btn ln" id="applyC" type="button">تطبيق</button></div>
+const sumHtml=()=>{const{sub,sib,cdisc,code,both,disc,count,ebd}=totals();const ebNm=cartPids().some(k=>ebLeft(byId(k))&&byId(k).ebA>0)?"خصم التسجيل المبكر":"خصم أول الطلاب";return `<div class="cp"><input id="cpn" placeholder="كود الخصم (اختياري)" value="${esc(coupon||(useCr?"رصيدي":""))}" aria-label="كود الخصم" dir="auto"><button class="btn ln" id="applyC" type="button">تطبيق</button></div>
  <div class="msg ${disc?"ok":""}" id="cmsg">${both?`لا يُجمع خصمان، طبّقنا لك الأكبر: ${ebd?ebNm:code?"كود "+esc(code):"خصم الإخوة 10%"} ✓`:ebd?"تم تطبيق "+ebNm+" ✓":code?"تم تطبيق الكود "+esc(code)+" ✓":sib?"تم تطبيق خصم الإخوة 10% ✓":""}</div>
- <div class="row"><span>المجموع (${count} ${count===1?"طالب":"طلاب"})</span><span>${sar(sub)}</span></div>${disc?`<div class="row" style="color:var(--mint)"><span>الخصم</span><span>− ${sar(disc)}</span></div>`:""}<div class="row t"><span>الإجمالي</span><span>${sar(sub-disc)}</span></div>`};
+ <div class="row"><span>المجموع (${count} ${count===1?"طالب":"طلاب"})</span><span>${sar(sub)}</span></div>${disc?`<div class="row" style="color:var(--mint)"><span>الخصم</span><span>− ${sar(disc)}</span></div>`:""}${(cu=>cu.used?`<div class="row" style="color:var(--mint)"><span>من رصيدكم</span><span>− ${sar(cu.used)}</span></div><div class="row t"><span>المطلوب تحويله</span><span>${sar(r2(sub-disc-cu.used))}</span></div>`:`<div class="row t"><span>الإجمالي</span><span>${sar(sub-disc)}</span></div>`)(credFor(sub-disc))}${crMsgHtml(sub-disc)}`};
 const prevStu=()=>{const out=[],seen=new Set();[...mine].sort((a,b)=>num(b.at)-num(a.at)).forEach(b=>{if(OFF(b.status))return;stuOf(b).forEach(x=>{const n=String(x.name||"").trim();if(!n||n==="—"||seen.has(n))return;seen.add(n);out.push({name:n,age:x.age||"",school:x.school||b.school||"",phone:b.phone||"",dist:b.district||""})})});return out.slice(0,6)};
 const fillPrev=()=>{const sel=[...document.querySelectorAll("[data-prev]")].filter(i=>i.checked).map(i=>prevStu()[+i.dataset.prev]).filter(Boolean);readForm();BK_INFO.asked=1;if(!sel.length){drawForm();return}
  const box=$("#prevq");box.innerHTML=`<div class="prevload"><span class="spin"></span><b>جاري إضافة البيانات</b><small>يرجى التأكد من صحتها قبل إتمام الطلب</small></div>`;
@@ -235,9 +267,6 @@ if(OLD_HOST){(async()=>{let h=[];try{const seen=new Set();for(const b of L("nf_m
  const ls={};let size=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/^nf_/.test(k)||k==="nf_mine"||k==="nf_vd")continue;const v=localStorage.getItem(k);if(v&&size+v.length<6000){ls[k]=v;size+=v.length}}}catch(e){}
  const enc=btoa(unescape(encodeURIComponent(JSON.stringify({h,ls,go:location.hash})))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
  location.replace("https://nafesfun.com/"+(location.search||"")+"#mv="+enc)})()}
-const linkOld=async()=>{if(!live||!window.NAFES_FB||!NAFES_FB.linkByHash||isAdmin)return;try{const ph=BK_INFO.ph;for(const s of STU){if(!String(s.name||"").trim())continue;const h=await stuHash(s.name,ph);const o=await NAFES_FB.linkByHash(h);if(o){switchUid(o);return}}
- // المشاركين اللي انضافوا من كشوفات سابقة: يرتبطون برقم الجوال، ويطلع لهم تقييم البرنامج بعد ما يخلصون الحجز
- const o=await NAFES_FB.linkByHash(await phHash(ph));if(o)switchUid(o)}catch(e){}};
 let hashSaved=new Set();const backfillHashes=()=>{if(!live||!uid||!window.NAFES_FB||!NAFES_FB.saveHash)return;mine.forEach(b=>{if(OFF(b.status))return;stuOf(b).forEach(x=>{const k=x.name+"|"+b.phone;if(!x.name||x.name==="—"||hashSaved.has(k))return;hashSaved.add(k);stuHash(x.name,b.phone).then(h=>NAFES_FB.saveHash(h,uid))})})};
 const drawForm=()=>{DMODE="form";
  initStu();if(!STU.length){drawCart();return}syncCart();
@@ -273,8 +302,8 @@ const bankRow=(l,v)=>v?`<div class="bk"><div><span>${l}</span><b dir="ltr">${esc
 const drawPay=()=>{DMODE="pay";
  const{sub,disc}=totals(),cu=credFor(sub-disc),pay=Math.max(0,Math.round((sub-disc-cu.used)*100)/100),dd=dueOf(Date.now(),cartPids()),B=(SET.bank&&(SET.bank.iban||SET.bank.acc))?SET.bank:DEF_SET.bank,has=B.iban||B.acc,qr=B.qr===undefined?DEF_SET.bank.qr:B.qr;
  $("#dt").textContent="تحويل الرسوم";
- $("#items").innerHTML=`<div class="pay-card"><div class="pay-top"><div><p>${pay?"لتأكيد الحجز يرجى تحويل الرسوم":"المبلغ مدفوع من رصيدكم ✓"}</p><b class="amt">${sar(pay)}</b>${cu.used?`<small>الإجمالي ${sar(sub-disc)} · مخصوم من رصيدكم ${sar(cu.used)}</small>`:""}${has?`<small>${esc([B.name,B.holder].filter(Boolean).join(" · "))}</small>`:""}</div>${has&&qr?`<img class="qr" src="${esc(qr)}" alt="باركود الحساب البنكي">`:""}</div>
- ${has?`<div class="bank">${bankRow("رقم الحساب",B.acc)}${bankRow("الآيبان",B.iban)}</div>`:`<p class="note" style="text-align:start;margin:8px 0 0">بيانات الحساب البنكي تُضاف قريبًا. للاستفسار تواصل معنا على واتساب.</p>`}
+ $("#items").innerHTML=`<div class="pay-card"><div class="pay-top"><div><p>${pay?"لتأكيد الحجز يرجى تحويل الرسوم":"المبلغ مدفوع من رصيدكم ✓"}</p><b class="amt">${sar(pay)}</b>${cu.used?`<small>الإجمالي ${sar(sub-disc)} · مخصوم من رصيدكم ${sar(cu.used)}</small>`:""}${has?`<small>${esc([B.name,B.holder].filter(Boolean).join(" · "))}</small>`:""}</div>${has&&qr&&pay?`<img class="qr" src="${esc(qr)}" alt="باركود الحساب البنكي">`:""}</div>
+ ${crMsgHtml(sub-disc)}${has&&pay?`<div class="bank">${bankRow("رقم الحساب",B.acc)}${bankRow("الآيبان",B.iban)}</div>`:!pay?"":`<p class="note" style="text-align:start;margin:8px 0 0">بيانات الحساب البنكي تُضاف قريبًا. للاستفسار تواصل معنا على واتساب.</p>`}
  ${pay?`<label class="up" for="rcpt"><span>إذا حوّلت، أرفق صورة الإيصال هنا (أو لاحقًا من رابط الواتساب)</span><input id="rcpt" type="file" accept="image/*,application/pdf"><img id="rprev" alt="" hidden></label><div class="due-box">يرجى تحويل الرسوم ${dd.soon?"قبل بداية البرنامج":"خلال 24 ساعة"} وإرفاق الإيصال، وإذا لم يتم التحويل سيتم إلغاء الحجز تلقائيًا.</div>`:""}</div>
  <div class="msg no" id="pmsg2"></div>`;
  $("#foot").innerHTML=`<button class="btn" id="finalBook">تأكيد الحجز</button><button class="btn ln" id="backInfo">رجوع لتعديل المعلومات</button>`;
@@ -288,15 +317,16 @@ const shrinkImg=file=>isPdf(file)?pdfImg(file):new Promise((res,rej)=>{if(!/^ima
  img.onload=()=>{const k=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);let q=.72,d=c.toDataURL("image/jpeg",q);while(d.length>700000&&q>.35){q-=.1;d=c.toDataURL("image/jpeg",q)}res(d)};
  img.onerror=()=>{URL.revokeObjectURL(u);rej({msg:"تعذّرت قراءة الصورة"})};img.src=u});
 const confirmBooking=async btn=>{
+ if(POOL&&POOL.parts.length){const tt=totals(),w=credFor(tt.sub-tt.disc).used;btn.disabled=true;btn.textContent="جارٍ الحفظ…";await gatherCred().catch(()=>{});if(credFor(tt.sub-tt.disc).used!==w){drawPay();$("#pmsg2").textContent="تغيّر رصيدكم، راجع المبلغ ثم أكّد الحجز.";return}}
  const f=$("#rcpt")&&$("#rcpt").files[0];
  const{ids,sub,sib,cdisc,code,disc,count}=totals(),ref="NF-"+Math.floor(10000+Math.random()*90000),cu=credFor(sub-disc),pay=Math.max(0,Math.round((sub-disc-cu.used)*100)/100),now0=Date.now(),dd=dueOf(now0,ids);
  const kids=STU.map(s=>s.name.trim()+" – "+s.age+(cartPids().length>1?" ("+byId(s.pid).n+")":"")).join("\n");
  const extra=[["الحي",BK_INFO.dist],["قيم",BK_INFO.vals],["صحية",BK_INFO.hlth],["ملاحظات",BK_INFO.gnote]].filter(x=>String(x[1]||"").trim()).map(x=>x[0]+": "+String(x[1]).trim()).join(" | ");
- const item={ref,at:now0,name:("ولي أمر "+STU[0].name.trim().split(/\s+/)[0]).slice(0,80),phone:String(BK_INFO.ph).trim(),kids:kids.slice(0,800),students:STU.map(s=>({pid:s.pid,name:s.name.trim().slice(0,80),age:s.age,school:String(BK_INFO.sch||"").trim().slice(0,80)})),school:String(BK_INFO.sch||"").trim().slice(0,80),district:String(BK_INFO.dist).trim().slice(0,80),values:String(BK_INFO.vals||"").trim().slice(0,300),health:String(BK_INFO.hlth||"").trim().slice(0,300),gnote:String(BK_INFO.gnote||"").trim().slice(0,300),notes:extra.slice(0,900),tr:"",consent:false,receipt:!!f,credit:cu.used,cr:cu.cr,pay,paid:pay<=0?"credit":"",due:!f&&pay>0?dd.due:0,soon:dd.soon,count,coupon:code,sibDisc:Math.round(sib*100)/100,codeDisc:Math.round(cdisc*100)/100,ebDisc:Math.round((totals().ebd||0)*100)/100,total:Math.round((sub-disc)*100)/100,status:"new",lines:ids.map(k=>{const r=rawById(k);return{pid:String(r.id),n:String(r.n),a:r.a,count:cart[k],price:num(r.p)}})};
+ const item={ref,at:now0,name:("ولي أمر "+STU[0].name.trim().split(/\s+/)[0]).slice(0,80),phone:String(BK_INFO.ph).trim(),kids:kids.slice(0,800),students:STU.map(s=>({pid:s.pid,name:s.name.trim().slice(0,80),age:s.age,school:String(BK_INFO.sch||"").trim().slice(0,80)})),school:String(BK_INFO.sch||"").trim().slice(0,80),district:String(BK_INFO.dist).trim().slice(0,80),values:String(BK_INFO.vals||"").trim().slice(0,300),health:String(BK_INFO.hlth||"").trim().slice(0,300),gnote:String(BK_INFO.gnote||"").trim().slice(0,300),notes:extra.slice(0,900),tr:"",consent:false,receipt:!!f,credit:cu.used,cr:cu.cr,...(cu.crx.length?{crx:cu.crx}:{}),pay,paid:pay<=0?"credit":"",due:!f&&pay>0?dd.due:0,soon:dd.soon,count,coupon:code,sibDisc:Math.round(sib*100)/100,codeDisc:Math.round(cdisc*100)/100,ebDisc:Math.round((totals().ebd||0)*100)/100,total:Math.round((sub-disc)*100)/100,status:"new",lines:ids.map(k=>{const r=rawById(k);return{pid:String(r.id),n:String(r.n),a:r.a,count:cart[k],price:num(r.p)}})};
  btn.disabled=true;btn.textContent=f?"جارٍ رفع الصورة…":"جارٍ الحفظ…";
  try{const img=f?await shrinkImg(f):"";
   if(live&&uid){if(img)await db.doc("receipts/"+uid+"_"+ref).set({uid,ref,img,at:item.at});btn.textContent="جارٍ الحفظ…";
-   const ref2=db.doc("bookings/"+uid),cur=await ref2.get(),old=cur.exists&&Array.isArray(cur.data().items)?cur.data().items:[];await ref2.set({items:[...old,item]})}
+   const ref2=db.doc("bookings/"+uid),cur=await ref2.get(),old=cur.exists&&Array.isArray(cur.data().items)?cur.data().items:[];await spendX(item);await ref2.set({items:[...old,item]},{merge:true})}
   else{mine=[...mine,item];S("nf_mine",mine)}
  }catch(e){btn.disabled=false;btn.textContent="تأكيد الحجز";$("#pmsg2").textContent=e&&e.msg?e.msg:"تعذّر حفظ الحجز، حاول مرة أخرى.";return}
  sendHook(item);
@@ -306,7 +336,7 @@ const confirmBooking=async btn=>{
  DMODE="done";$("#dt").textContent="تم تأكيد الحجز";
  const ok=document.createElement("div");ok.className="empty";
  ok.innerHTML=`<h3 style="color:var(--mint);font-size:26px">تم تأكيد الحجز ✓</h3><p>رقم الطلب</p><b class="amt" dir="ltr">${ref}</b>${item.due?`<div class="due-box"><b>تم إرسال حساب المؤسسة والمبلغ (${sar(pay)}) على الواتساب.</b><br>يرجى تحويل الرسوم ${dd.soon?"قبل بداية البرنامج":"خلال 24 ساعة"} وإرفاق الإيصال، وإذا لم يتم التحويل سيتم إلغاء الحجز تلقائيًا.</div><button class="btn bl" type="button" data-pay="${esc(ref)}">إرفاق الإيصال الآن</button>`:`<p>${item.paid==="credit"?"المبلغ مدفوع من رصيدكم، ":"استلمنا إيصال التحويل، "}وأرسلنا لك رسالة الحجز على واتساب على رقم ولي الأمر.</p>`}<a class="btn wa-b" target="_blank" rel="noopener" href="${esc(waLink(SET.wa,"السلام عليكم، سجّلت حجز رقم "+ref+" وحوّلت الرسوم."))}">تواصل معنا على واتساب</a>`;
- $("#items").replaceChildren(ok);$("#foot").innerHTML="";cart={};coupon=null;STU=[];BK_INFO={};S("nf_cart",cart);$("#cartN").textContent=0;$("#cartN2").textContent=0;
+ $("#items").replaceChildren(ok);$("#foot").innerHTML="";cart={};coupon=null;POOL=null;useCr=false;STU=[];BK_INFO={};S("nf_cart",cart);$("#cartN").textContent=0;$("#cartN2").textContent=0;
 };
 const startBooking=(id,n=1)=>{const p=byId(id);if(!p||p.ended||p.left<=0)return;if(!cart[id])cart[id]=Math.min(p.left,n);else if(n>cart[id])cart[id]=Math.min(p.left,n);S("nf_cart",cart);
  $("#drawer").classList.add("on");$("#ov").classList.add("on");drawForm()};
@@ -319,13 +349,13 @@ $("#drawer").addEventListener("click",e=>{
  if(t.dataset.q){const p=byId(t.dataset.q);cart[t.dataset.q]=Math.min(p.left,cart[t.dataset.q]+ +t.dataset.d);save()}
  if(t.dataset.r){delete cart[t.dataset.r];save()}
  if(t.id==="goShop"){closeAll();document.getElementById("programs").scrollIntoView()}
- if(t.id==="applyC"){const inForm=!!$("#bf");if(inForm)readForm();const v=$("#cpn").value,c=findCode(v);coupon=c?c.code:null;inForm?drawForm():drawCart();if(!c){$("#cmsg").textContent=v.trim()?"الكود غير صحيح":"اكتب كود الخصم";$("#cmsg").className="msg no"}}
+ if(t.id==="applyC"){const inForm=!!$("#bf");if(inForm)readForm();const v=$("#cpn").value;if(isCrCode(v)){useCr=true;applyCr(inForm,t);return}const c=findCode(v);coupon=c?c.code:null;useCr=false;inForm?drawForm():drawCart();if(!c){$("#cmsg").textContent=v.trim()?"الكود غير صحيح":"اكتب كود الخصم";$("#cmsg").className="msg no"}}
  if(t.id==="next")drawForm();
  if(t.id==="prevYes"){fillPrev();return}
  if(t.id==="prevNo"){readForm();BK_INFO.asked=1;drawForm();return}
  if(t.id==="addStu"){readForm();STU.push({pid:STU.length?STU[STU.length-1].pid:cartPids()[0],name:"",age:""});syncCart();drawForm()}
  if(t.dataset.rmstu){readForm();STU.splice(+t.dataset.rmstu,1);syncCart();drawForm()}
- if(t.id==="confirmInfo"){const er=validInfo();if(er){$("#fmsg").textContent=er;return}syncCart();t.disabled=true;linkOld().finally(()=>drawPay())}
+ if(t.id==="confirmInfo"){const er=validInfo();if(er){$("#fmsg").textContent=er;return}syncCart();t.disabled=true;gatherCred().catch(()=>{}).finally(()=>drawPay())}
  if(t.id==="backInfo")drawForm();
  if(t.dataset.cp)copy(t.dataset.cp);
  if(t.id==="finalBook")confirmBooking(t);
@@ -493,12 +523,12 @@ const drawStudents=()=>{const all=allStu(),q=sq.trim(),list=q?all.filter(e=>(e.n
  return `<div class="tools"><input id="sq" type="search" placeholder="ابحث باسم الطالب أو جوال ولي الأمر أو الحي" value="${esc(sq)}"></div>
  <p class="note" style="text-align:start">${all.length} طالب مسجل في البرامج (بدون الحجوزات الملغية). اضغط على اسم الطالب لعرض ملفه.</p>
  ${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>اسم الطالب</th><th>العمر</th><th>المدرسة</th><th>الحي</th><th>جوال ولي الأمر</th><th>البرامج</th><th>آخر تسجيل</th></tr></thead><tbody>${list.map(e=>`<tr class="clk" data-stu="${esc(e.key)}"><td data-l="اسم الطالب"><b>${esc(e.name)}</b></td><td data-l="العمر">${esc(e.age||"—")}</td><td data-l="المدرسة">${esc(e.school||"—")}</td><td data-l="الحي">${esc(e.district||"—")}</td><td data-l="الجوال" dir="ltr">${esc(e.phone||"")}</td><td data-l="البرامج">${e.regs.length}</td><td data-l="آخر تسجيل">${day(e.last)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">${all.length?"ما فيه نتائج للبحث.":"ما فيه طلاب مسجلين للحين."}</div>`}`};
-const stuCard=key=>{const e=allStu().find(x=>x.key===key);if(!e)return;const rs=e.regs.slice().sort((a,b)=>num(b.at)-num(a.at)),cu=rs[0].uid,ck=nk(e.name),cg=((CREDS[cu]||{}).g||[]).filter(x=>x&&x.n===ck),cbal=credBal((CREDS[cu]||{}).g,BK[cu],ck),rated=rs.filter(r=>r.rate),avg=rated.length?(rated.reduce((t,r)=>t+r.rate,0)/rated.length).toFixed(1):"";
+const stuCard=key=>{const e=allStu().find(x=>x.key===key);if(!e)return;const rs=e.regs.slice().sort((a,b)=>num(b.at)-num(a.at)),cu=rs[0].uid,ck=nk(e.name),cg=((CREDS[cu]||{}).g||[]).filter(x=>x&&x.n===ck),cbal=credBal((CREDS[cu]||{}).g,BK[cu],ck,BX[cu]),rated=rs.filter(r=>r.rate),avg=rated.length?(rated.reduce((t,r)=>t+r.rate,0)/rated.length).toFixed(1):"";
  $("#mbox").innerHTML=`<button class="x" id="mx" aria-label="إغلاق">✕</button><div class="in psum" style="grid-column:1/-1"><h3>${esc(e.name)}</h3>
  <div class="kpis">${[["العمر",e.age||"—"],["المدرسة",e.school||"—"],["الحي",e.district||"—"],["جوال ولي الأمر",`<span dir="ltr">${esc(e.phone||"")}</span>`],["عدد البرامج",rs.length],["المدفوع",sar(rs.reduce((t,r)=>t+num(r.paid),0))],["متوسط تقييم ولي الأمر",avg?avg+" ★":"لم يقيّم"],["الرصيد",sar(cbal)]].map(k=>`<div class="kpi"><span>${k[0]}</span><b style="font-size:18px">${typeof k[1]==="string"&&k[1].startsWith("<span")?k[1]:esc(String(k[1]))}</b></div>`).join("")}</div>
  ${e.health?`<div class="panel"><h4>ملاحظات صحية</h4><p class="hn">${esc(e.health)}</p></div>`:""}${e.values?`<div class="panel"><h4>قيم يودّ ولي الأمر غرسها</h4><p class="hn">${esc(e.values)}</p></div>`:""}
  <div class="panel"><h4>البرامج اللي سجّل فيها</h4><div class="scroll"><table class="stack"><thead><tr><th>البرنامج</th><th>المسار</th><th>رقم الحجز</th><th>تاريخ التسجيل</th><th>الحالة</th><th>تقييم ولي الأمر</th></tr></thead><tbody>${rs.map(r=>{const p=byId(r.pid);return `<tr><td data-l="البرنامج">${esc(pnm(r.pid))}</td><td data-l="المسار">${p&&T[p.t]?T[p.t][0]:"—"}</td><td data-l="رقم الحجز" dir="ltr">${esc(r.ref)}</td><td data-l="التاريخ">${day(r.at)}</td><td data-l="الحالة">${pill(r.status)}</td><td data-l="التقييم">${stars(r.rate)}${r.rnote?`<small class="rnn">${esc(r.rnote)}</small>`:""}</td></tr>`}).join("")}</tbody></table></div></div>
- <div class="panel"><h4>رصيد الطالب</h4><p class="note" style="text-align:start;margin:0">الرصيد ينخصم تلقائيًا من رسوم أول تسجيل جاي للطالب (بنفس اسمه الثلاثي ومن نفس حساب ولي الأمر). المتبقي الحين: <b>${sar(cbal)}</b></p>
+ <div class="panel"><h4>رصيد الطالب</h4><p class="note" style="text-align:start;margin:0">الرصيد ينخصم من رسوم التسجيل الجاي بنفس اسم الطالب الثلاثي ونفس جوال ولي الأمر، ويقدر يكتب «رصيدي» في خانة الكود ويشوف كم له. وإذا سجّل أكثر من طالب، يتجمع رصيدهم. المتبقي الحين: <b>${sar(cbal)}</b></p>
  ${cg.length?cg.map(x=>`<div class="rrow"><span><b>${sar(x.amt)}</b><small>${day(x.at)}${x.note?" · "+esc(x.note):""}</small></span><button class="mini del" data-crdel="${esc(cu)}" data-crat="${num(x.at)}" data-crn="${esc(ck)}">حذف</button></div>`).join(""):""}
  <div class="crf"><input id="crA" type="number" min="1" inputmode="decimal" placeholder="المبلغ (ر.س)"><input id="crN" placeholder="ملاحظة (اختياري)"><button class="btn bl" id="crAdd" data-cru="${esc(cu)}" data-crk="${esc(ck)}" data-crname="${esc(e.name)}" data-stu="${esc(e.key)}" type="button">إضافة رصيد</button></div></div>
  <a class="btn wa-b" target="_blank" rel="noopener" href="${esc(waLink(e.phone,""))}">محادثة ولي الأمر على واتساب</a></div>`;
@@ -711,13 +741,13 @@ const drawAdmin=()=>{
  if((keep==="bq"||keep==="wlQ"||keep==="bcT")&&$("#"+keep)){const i=$("#"+keep);i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 };
 const writeSet=async()=>{let mimg;try{mimg=await saveMimg()}catch(e){toast("تعذّر رفع الصورة، حاول مرة ثانية");return}const s={mimg,rp:SET.rp||"",bank:{name:$("#sBkN").value.trim().slice(0,60),holder:$("#sBkH").value.trim().slice(0,80),acc:$("#sBkA").value.replace(/\s/g,"").slice(0,40),iban:$("#sBkI").value.replace(/\s/g,"").toUpperCase().slice(0,40)},ben:Math.max(0,Math.round(num($("#sBen").value))-benAuto()),rate:Math.min(5,Math.max(0,num($("#sRate").value))),wa:intl($("#sWa").value)||DEF_SET.wa,accept:$("#sAcc").value.slice(0,1000),announce:$("#sAnn").value.slice(0,1000),msg:Object.fromEntries(MSGK.map(([k])=>{const v=($("#m_"+k)&&$("#m_"+k).value||"").trim().slice(0,1500);return[k,v===DEF_MSG[k]?"":v]}))};SET=s;setWa();if(live){try{await db.doc("settings/main").set(s);MIMG={};MSGK.forEach(([k])=>drawMimg(k));toast("تم حفظ الإعدادات ✓")}catch(e){toast("تعذّر الحفظ")}}else toast("وضع العرض: لم تُحفظ")};
-document.addEventListener("change",async e=>{const t=e.target;if(!t.dataset||!t.dataset.payby)return;const doc=t.dataset.payby,items=(BK[doc]||[]).map(x=>({...x})),it=items[+t.dataset.i];if(!it)return;it.payBy=PAYBY[t.value]?t.value:"";if(!live){BK[doc]=items;toast("تم التحديث");return}try{await db.doc("bookings/"+doc).set({items});toast("تم حفظ طريقة الدفع ✓")}catch(err){toast("تعذّر الحفظ")}});
+document.addEventListener("change",async e=>{const t=e.target;if(!t.dataset||!t.dataset.payby)return;const doc=t.dataset.payby,items=(BK[doc]||[]).map(x=>({...x})),it=items[+t.dataset.i];if(!it)return;it.payBy=PAYBY[t.value]?t.value:"";if(!live){BK[doc]=items;toast("تم التحديث");return}try{await db.doc("bookings/"+doc).set({items},{merge:true});toast("تم حفظ طريقة الدفع ✓")}catch(err){toast("تعذّر الحفظ")}});
 const setStatus=async(doc,i,st)=>{
  const items=(BK[doc]||[]).map(x=>({...x})),it=items[i];if(!it)return;
  const was=it.status||"new";if(was===st)return;it.status=st;
  const delta=(was==="rejected"?0:1)-(st==="rejected"?0:1);
  if(!live){BK[doc]=items;if(delta)for(const l of it.lines||[]){const r=rawById(l.pid);if(r)r.left=Math.max(0,num(r.left)+delta*num(l.count))}setPrograms(RAW);toast("تم التحديث");return}
- try{await db.doc("bookings/"+doc).set({items});if(st==="accepted"&&!it.imported&&!it.sample)paidPing(doc,it.ref);
+ try{await db.doc("bookings/"+doc).set({items},{merge:true});if(st==="accepted"&&!it.imported&&!it.sample)paidPing(doc,it.ref);
   if(delta)for(const l of it.lines||[]){const r=rawById(l.pid);if(r)await db.doc("programs/"+r.id).update({left:Math.max(0,num(r.left)+delta*num(l.count))})}
   toast(st==="accepted"?"تم تأكيد الحجز ✓":st==="rejected"?"تم إلغاء الحجز وأُعيدت المقاعد":"رجع الحجز «محجوز»")}catch(e){toast("تعذّر التحديث")}
 };
@@ -725,10 +755,10 @@ const toCredit=async(doc,i)=>{const items=(BK[doc]||[]).map(x=>({...x})),it=item
  if(!(amt>0)||!st.length){toast("ما فيه مبلغ مدفوع لهذا الحجز");return}const was=it.status||"new";items[i]={...it,status:"rejected",toCredit:amt};
  const g=st.map(x=>({n:nk(x.name),name:String(x.name).trim().slice(0,80),amt:Math.round(amt/st.length*100)/100,at:Date.now(),note:"من الحجز "+it.ref,ref:it.ref}));
  if(!live){toast("وضع العرض: لم يُحفظ");return}
- try{await db.doc("credit/"+doc).set({g:firebase.firestore.FieldValue.arrayUnion(...g)},{merge:true});await db.doc("bookings/"+doc).set({items});
+ try{await db.doc("credit/"+doc).set({g:firebase.firestore.FieldValue.arrayUnion(...g)},{merge:true});await db.doc("bookings/"+doc).set({items},{merge:true});
   if(was!=="rejected")for(const l of it.lines||[]){const r=rawById(l.pid);if(r)await db.doc("programs/"+r.id).update({left:Math.max(0,num(r.left)+num(l.count))})}
   toast("تم: صارت الرسوم رصيد "+sar(amt)+" ينخصم من التسجيل الجاي")}catch(e){toast("تعذّر التحويل لرصيد")}};
-const delBooking=async(doc,i)=>{const items=(BK[doc]||[]).filter((_,j)=>j!==i);if(!live){BK[doc]=items;drawAdmin();return}try{await db.doc("bookings/"+doc).set({items})}catch(e){toast("تعذّر الحذف")}};
+const delBooking=async(doc,i)=>{const items=(BK[doc]||[]).filter((_,j)=>j!==i);if(!live){BK[doc]=items;drawAdmin();return}try{await db.doc("bookings/"+doc).set({items},{merge:true})}catch(e){toast("تعذّر الحذف")}};
 const ymd=n=>{const s=String(n);if(!/^\d{8}$/.test(s))return null;return new Date(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8),12)};
 const when=(start,days,time)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(start||""))return null;const n=Math.min(90,Math.max(1,Math.round(num(days)||1)));
  const a=new Date(start+"T12:00:00"),b=new Date(a);b.setDate(a.getDate()+n-1);
@@ -880,7 +910,7 @@ const openRate=p=>{
  $("#mx").onclick=later;$("#rlater").onclick=later;
  $("#mbox").querySelectorAll("[data-rs]").forEach(b=>b.onclick=()=>{s=+b.dataset.rs;$("#mbox").querySelectorAll("[data-rs]").forEach(x=>x.classList.toggle("on",+x.dataset.rs<=s));$("#rsend").disabled=false;$("#rmsg").textContent=["","ضعيف","مقبول","جيد","جيد جدًا","ممتاز"][s]});
  $("#rsend").onclick=async()=>{if(!s)return;$("#rsend").disabled=true;try{const next={...MYR,[p.id]:{s,at:Date.now()}};await db.doc("ratings/"+uid).set({r:next});MYR=next;
-  const note=($("#rnote").value||"").trim().slice(0,500);if(note){try{const items=mine.map(b=>(b.lines||[]).some(l=>String(l.pid)===String(p.id))?{...b,rnote:note}:b);await db.doc("bookings/"+uid).set({items});mine=items}catch(e){}}closeAll();toast("شكرًا لتقييمكم ⭐");setTimeout(checkRate,600)}catch(e){$("#rsend").disabled=false;$("#rmsg").textContent="تعذّر حفظ التقييم، حاول مرة أخرى."}};
+  const note=($("#rnote").value||"").trim().slice(0,500);if(note){try{const items=mine.map(b=>(b.lines||[]).some(l=>String(l.pid)===String(p.id))?{...b,rnote:note}:b);await db.doc("bookings/"+uid).set({items},{merge:true});mine=items}catch(e){}}closeAll();toast("شكرًا لتقييمكم ⭐");setTimeout(checkRate,600)}catch(e){$("#rsend").disabled=false;$("#rmsg").textContent="تعذّر حفظ التقييم، حاول مرة أخرى."}};
 };
 
 /* ===== روابط الواتساب: إرفاق الإيصال #pay-NF-12345 والتقييم #rate-<برنامج> ===== */
@@ -1093,7 +1123,7 @@ setPrograms([]);$("#loadNote").textContent="جارٍ تحميل البرامج�
  if(isAdmin){db.collection("credit").onSnapshot(s=>{CREDS={};s.docs.forEach(x=>{CREDS[x.id]=x.data()||{}})},()=>{});db.collection("stats").where(firebase.firestore.FieldPath.documentId(),">=",rKey(Date.now()-60*864e5)).onSnapshot(s=>{STATS={};s.docs.forEach(x=>{STATS[x.id]=x.data()||{}});if(tab==="overview"&&!$("#modal").classList.contains("on"))drawAdmin()},e=>console.warn("stats",e))}
  if(isAdmin){db.collection("finance").onSnapshot(s=>{FIN=s.docs.map(x=>({...x.data(),id:x.id}));if(tab==="fin"&&!$("#modal").classList.contains("on"))drawAdmin()},()=>{});try{ASSETS=await c.use("assets")}catch(e){}try{DL=await c.use("downloads")}catch(e){}}
  if(isAdmin){subWa();pushInit()}
- if(isAdmin)db.collection("bookings").onSnapshot(s=>{BK={};s.docs.forEach(x=>{BK[x.id]=x.data().items||[]});bkLoaded=true;drawAdmin();checkHash()},()=>{});
+ if(isAdmin)db.collection("bookings").onSnapshot(s=>{BK={};BX={};s.docs.forEach(x=>{const d=x.data();BK[x.id]=d.items||[];if(Array.isArray(d.x)&&d.x.length)BX[x.id]=d.x});bkLoaded=true;if(!s.metadata.fromCache)reconSoon();drawAdmin();checkHash()},()=>{});
  drawAdmin();
 })();
 }
