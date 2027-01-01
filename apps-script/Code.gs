@@ -39,8 +39,8 @@ function doPost(e) {
     if (d.action === 'import') return import_(d);
     if (d.action === 'pmsg') return progMsg_(d);
     if (d.action === 'automark') return autoMark_(d);
-    if (d.action === 'paid') return paidPing_(d);
-    if (d.action === 'tkreq') return tkReq_(d);
+    if (d.action === 'paid') { const o = paidPing_(d); try { svSync_(); } catch (er) {} return o; }
+    if (d.action === 'tkreq') { const o = tkReq_(d); try { svSync_(); } catch (er) {} return o; }
     d.phone = normPhone_(d.phone);
     if (!/^NF-\d{5}$/.test(d.ref || '') || !/^\d{10,15}$/.test(d.phone)) return out('bad');
     const sh = sheet_();
@@ -56,6 +56,7 @@ function doPost(e) {
     let st = null;
     try { if (bookingMsg_(d)) st = 'في الرسائل التلقائية'; } catch (er) { st = null; }
     sh.getRange(row, HEAD.length).setValue(st || sendWa_(d));  // بدون مفاتيح Meta يبقى الصف «بانتظار الإرسال» ليرسله برنامج wa-sender
+    try { svSync_(); } catch (er) {}
     return out('ok');
   } catch (err) {
     return out('err');
@@ -435,6 +436,23 @@ function bookingMsg_(d) {
   const set = settings_(), paid = it.receipt === true || it.paid === 'credit';
   return queue_(it.ref + '|book', it.phone, fill_(tpl_(set, paid ? 'bookPaid' : 'book', it), vars_(it, set)), paid ? mimg_(set, 'bookPaid') : mimg_(set, 'book', QR_IMG), paid ? PAIDT : 'حجز', it.ref) || true;
 }
+/** رابط المشرفات: يحدّث قائمة الأسماء لو فيه تسجيل جديد ولوحة الإدارة مقفلة (نفس منطق svList في الموقع) */
+function svSync_(books) {
+  const docs = books || fsList_('bookings');
+  docs.forEach(s => {
+    const sv = s.data && s.data.sv; if (!sv || sv.open !== true || !sv.pid) return;
+    const list = [];
+    docs.forEach(d => { if (d.id === 'demo') return; ((d.data && d.data.items) || []).forEach(it => {
+      if (!it || it.status === 'rejected' || it.status === 'postponed' || !(it.lines || []).some(l => String(l.pid) === String(sv.pid))) return;
+      (it.students || []).forEach(x => { const n = String((x && x.name) || '').trim(); if (!n || String(x.pid) !== String(sv.pid)) return;
+        list.push({ k: it.ref + '|' + nAr(n).replace(/ /g, ''), n: n, p: intlS_(it.phone), r: it.role === 's' ? 's' : 'v', x: x.kind === 'a' ? 'a' : '', s: it.hold === true ? 'h' : it.status === 'accepted' || it.receipt === true || it.paid === 'credit' ? 'ok' : 'w' }); });
+    }); });
+    const sig = l => (l || []).map(x => [x.k, x.n, x.p, x.r, x.x, x.s].join('~')).sort().join('|');
+    if (sig(list) === sig(sv.list)) return;
+    // إذا انقفل الرابط بنفس اللحظة ما نكتب عليه
+    try { fsFetch_(':commit', 'post', { writes: [{ update: { name: DOCS + 'bookings/' + s.id, fields: { sv: tv_({ list: list }) } }, updateMask: { fieldPaths: ['sv.list'] }, currentDocument: { updateTime: s.updateTime } }] }); } catch (e) { console.log('sv: ' + e.message); }
+  });
+}
 /** تكية: طلب بائعة جديد ينتظر موافقة الإدارة. نقرأ الحجز من قاعدة البيانات */
 function tkReq_(d) {
   if (!/^[A-Za-z0-9]{10,40}$/.test(String(d.uid || '')) || !/^NF-\d{5}$/.test(String(d.r || ''))) return out('bad');
@@ -477,6 +495,7 @@ function autoJobs() {
     fsList_('programs').forEach(p => progs[p.id] = p.data);
     fsList_('ratings').forEach(r => rated[r.id] = (r.data && r.data.r) || {});
     const sh = tab_(AUTO, AUHEAD), keys = autoKeys_(sh), books = fsList_('bookings');
+    try { svSync_(books); } catch (e) {}
     books.forEach(doc => {
       if (doc.id === 'demo') return;
       const items = doc.data.items || [], cancels = [], incs = {};
