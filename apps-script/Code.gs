@@ -40,6 +40,7 @@ function doPost(e) {
     if (d.action === 'pmsg') return progMsg_(d);
     if (d.action === 'automark') return autoMark_(d);
     if (d.action === 'paid') return paidPing_(d);
+    if (d.action === 'tkreq') return tkReq_(d);
     d.phone = normPhone_(d.phone);
     if (!/^NF-\d{5}$/.test(d.ref || '') || !/^\d{10,15}$/.test(d.phone)) return out('bad');
     const sh = sheet_();
@@ -254,6 +255,17 @@ const PROJECT = 'nafes-980b6';
 const FSB = 'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents';
 const DOCS = 'projects/' + PROJECT + '/databases/(default)/documents/';
 const SITE = 'https://nafesfun.com';
+// رسائل مسار تكية (زائرة / بائعة)
+const TKMSG = {
+  req: 'السلام عليكم {الطالب}\nوصلنا طلب تسجيلك كبائعة رقم {الرقم} في {البرنامج}\nنرجو التواصل مع الإدارة لتأكيد الحجز والدفع. بعد الموافقة يوصلك رابط الدفع هنا.\n\nنافس للترفيه',
+  book: 'السلام عليكم {الطالب}\nوصلنا تسجيلك كزائرة رقم {الرقم} في {البرنامج}\nالمبلغ المطلوب: {المبلغ}\n\n{البنك} · {المستفيد}\nرقم الحساب: {الحساب}\nالآيبان: {الآيبان}\n\nلتأكيد الحجز حوّلي الرسوم وأرفقي صورة الإيصال من هنا:\n{الرابط}\n\nإذا لم يتم التحويل {المهلة} سيتم إلغاء الحجز تلقائيًا.\n\nنافس للترفيه',
+  bookS: 'السلام عليكم {الطالب}\nتمت الموافقة على تسجيلك كبائعة رقم {الرقم} في {البرنامج}\nالمبلغ المطلوب: {المبلغ}\n\n{البنك} · {المستفيد}\nرقم الحساب: {الحساب}\nالآيبان: {الآيبان}\n\nرابط الدفع لتأكيد الحجز (حوّلي الرسوم وأرفقي الإيصال):\n{الرابط}\n\nإذا لم يتم التحويل {المهلة} سيتم إلغاء الحجز تلقائيًا.\n\nنافس للترفيه',
+  bookPaid: 'السلام عليكم {الطالب}\nتم تأكيد حجزك رقم {الرقم} في {البرنامج} ✓\nنتشرف بحضورك.\n\nنافس للترفيه',
+  warn: 'تنبيه: لم يتم تحويل رسوم الحجز رقم {الرقم} في {البرنامج} (المبلغ {المبلغ}).\nإذا لم يتم التحويل وإرفاق الإيصال {المهلة} سيتم إلغاء الحجز تلقائيًا.\n\nأرفقي الإيصال من هنا:\n{الرابط}\n\nنافس للترفيه',
+  cancel: 'تم إلغاء الحجز رقم {الرقم} في {البرنامج} لعدم تحويل الرسوم.\nإذا تبين تسجلين من جديد تقدرين من الموقع، أو تواصلي معنا.\n\nنافس للترفيه',
+  remind: 'تذكير: {البرنامج} بكرة {الموعد} {الوقت}\nالموقع: {الموقع}\nننتظرك على خير 🌟\n\nنافس للترفيه',
+  rate: 'شكرًا لحضورك {البرنامج} 🌟\nيهمنا رأيك، قيّمينا من هنا:\n{الرابط}\n\nنافس للترفيه'
+};
 const QR_IMG = 'url:https://nafes-sa.web.app/qr-bank.jpg';   // برنامج الواتساب يقبل الصور من هذا الرابط فقط
 const AUTO = 'رسائل تلقائية', AUHEAD = ['المفتاح', 'الوقت', 'الجوال', 'النص', 'الصورة', 'الحالة', 'النوع', 'رقم الحجز'];
 const HR = 36e5, TZ = 'Asia/Riyadh';
@@ -311,7 +323,7 @@ function fsList_(col) {
 
 /* ---------- نصوص الرسائل ---------- */
 function settings_() { const s = fsDoc_('/settings/main'); return (s && s.data) || {}; }
-function tpl_(set, k) { const m = set.msg || {}; return String(m[k] || '').trim() || DEF_MSG[k]; }
+function tpl_(set, k, it) { if (it && it.role) return TKMSG[k === 'book' && it.role === 's' ? 'bookS' : k]; const m = set.msg || {}; return String(m[k] || '').trim() || DEF_MSG[k]; }
 // صورة مرفوعة للرسالة من لوحة الإدارة، وإلا الصورة الافتراضية
 function mimg_(set, k, def) { const v = String((set.mimg || {})[k] || ''); return /^fs:[a-z0-9]{10,40}$/.test(v) ? v : (def || ''); }
 function fill_(t, v) { return String(t).replace(/\{([^{}]{1,20})\}/g, (a, k) => v[k] != null ? String(v[k]) : a).replace(/[ \t]+\n/g, '\n').trim(); }
@@ -418,19 +430,27 @@ function bookingMsg_(d) {
   const doc = fsDoc_('/bookings/' + d.uid);
   const it = doc && (doc.data.items || []).filter(x => x && x.ref === d.ref)[0];
   if (!it) return false;
+  if (it.hold === true) return true;   // بائعة تنتظر موافقة الإدارة: ما نطلب منها تحويل
   const set = settings_(), paid = it.receipt === true || it.paid === 'credit';
-  return queue_(it.ref + '|book', it.phone, fill_(tpl_(set, paid ? 'bookPaid' : 'book'), vars_(it, set)), paid ? mimg_(set, 'bookPaid') : mimg_(set, 'book', QR_IMG), paid ? PAIDT : 'حجز', it.ref) || true;
+  return queue_(it.ref + '|book', it.phone, fill_(tpl_(set, paid ? 'bookPaid' : 'book', it), vars_(it, set)), paid ? mimg_(set, 'bookPaid') : mimg_(set, 'book', QR_IMG), paid ? PAIDT : 'حجز', it.ref) || true;
+}
+/** تكية: طلب بائعة جديد ينتظر موافقة الإدارة. نقرأ الحجز من قاعدة البيانات */
+function tkReq_(d) {
+  if (!/^[A-Za-z0-9]{10,40}$/.test(String(d.uid || '')) || !/^NF-\d{5}$/.test(String(d.r || ''))) return out('bad');
+  const doc = fsDoc_('/bookings/' + d.uid), it = doc && (doc.data.items || []).filter(x => x && x.ref === d.r)[0];
+  if (!it || it.hold !== true || it.status === 'rejected') return out('none');
+  return out(queue_(it.ref + '|req', it.phone, fill_(TKMSG.req, vars_(it, settings_())), '', 'حجز', it.ref) ? 'ok' : 'none');
 }
 /* ---------- رسالة تأكيد الحجز: مرة وحدة، إذا وصل الإيصال بعد الحجز أو أكدت الإدارة ---------- */
 const PAIDT = 'تأكيد الحجز';
 const PAID_FROM = Date.UTC(2026, 11, 27, 3, 30);   // الحجوزات الأقدم ما توصلها رسالة تأكيد لحالها
 function confirmMsg_(it, set, keys) {
   const st = it.status || 'new';
-  if (st === 'rejected' || st === 'postponed' || it.sample || it.imported || !it.ref) return false;
+  if (st === 'rejected' || st === 'postponed' || it.sample || it.imported || it.hold === true || !it.ref) return false;
   if (!(it.receipt === true || it.paid === 'credit' || st === 'accepted')) return false;
   const sh = tab_(AUTO, AUHEAD), have = keys || autoKeys_(sh), i = have.indexOf(it.ref + '|book');
   if (have.indexOf(it.ref + '|paid') >= 0) return false;
-  const text = fill_(tpl_(set, 'bookPaid'), vars_(it, set)), img = mimg_(set, 'bookPaid') || '';
+  const text = fill_(tpl_(set, 'bookPaid', it), vars_(it, set)), img = mimg_(set, 'bookPaid') || '';
   if (i >= 0) {
     const row = i + 2, v = sh.getRange(row, 1, 1, AUHEAD.length).getValues()[0];
     if (String(v[0]) !== it.ref + '|book' || String(v[6]) === PAIDT) return false;   // وصلته رسالة التأكيد من أول
@@ -466,13 +486,13 @@ function autoJobs() {
         if (Number(it.at) > PAID_FROM) confirmMsg_(it, set, keys);
         // 1) التحويل خلال 24 ساعة، وإلا تنبيه، ثم إلغاء تلقائي
         if (st === 'new' && Number(it.due) > 0 && it.receipt !== true && it.paid !== 'credit') {
-          const due = Number(it.due), at = Number(it.at) || now;
+          const due = Number(it.due), at = Number(it.okAt) || Number(it.at) || now;   // البائعة: المهلة من وقت موافقة الإدارة
           if (now >= due) {
             it.status = 'rejected'; it.unpaid = true; it.cancelAt = now; cancels.push(it);
             (it.lines || []).forEach(l => { if (progs[l.pid]) incs[l.pid] = (incs[l.pid] || 0) + (Number(l.count) || 0); });
           } else if (now >= at + 24 * HR) {
             const soon = due < at + 47 * HR;
-            queue_(it.ref + '|warn', it.phone, fill_(tpl_(set, 'warn'), vars_(it, set, { 'المهلة': soon ? 'قبل بداية البرنامج' : 'خلال 24 ساعة القادمة' })), mimg_(set, 'warn', QR_IMG), 'تنبيه التحويل', it.ref, keys);
+            queue_(it.ref + '|warn', it.phone, fill_(tpl_(set, 'warn', it), vars_(it, set, { 'المهلة': soon ? 'قبل بداية البرنامج' : 'خلال 24 ساعة القادمة' })), mimg_(set, 'warn', QR_IMG), 'تنبيه التحويل', it.ref, keys);
           }
         }
         // 2) تذكير قبل البرنامج بيوم، وطلب التقييم بعد نهايته (للحجوزات المؤكدة)
@@ -480,10 +500,10 @@ function autoJobs() {
           const p = progs[l.pid]; if (!p) return;
           const one = Object.assign({}, it, { lines: [l] }), stu = stuNames_(it, l.pid);
           if (hour >= 16 && String(p.ds) === tomorrow)
-            queue_(it.ref + '|' + l.pid + '|remind', it.phone, fill_(tpl_(set, 'remind'), vars_(one, set, { 'الطالب': stu, 'الموعد': p.d || '', 'الوقت': hm_(p.t1), 'الموقع': p.loc || '' })), mimg_(set, 'remind'), 'تذكير البرنامج', it.ref, keys);
+            queue_(it.ref + '|' + l.pid + '|remind', it.phone, fill_(tpl_(set, 'remind', it), vars_(one, set, { 'الطالب': stu, 'الموعد': p.d || '', 'الوقت': hm_(p.t1), 'الموقع': p.loc || '' })), mimg_(set, 'remind'), 'تذكير البرنامج', it.ref, keys);
           const ek = progEndKey_(p), uidR = rated[doc.id] || {};
           if (hour >= 17 && /^\d{8}$/.test(ek) && today > ek && today <= dayKey_(Date.UTC(+ek.slice(0, 4), +ek.slice(4, 6) - 1, +ek.slice(6, 8), 9) + 3 * 24 * HR) && !uidR[l.pid])
-            queue_(it.ref + '|' + l.pid + '|rate', it.phone, fill_(tpl_(set, 'rate'), vars_(one, set, { 'الطالب': stu, 'الرابط': SITE + '/#rate-' + encodeURIComponent(l.pid) + linkKey_(it) })), mimg_(set, 'rate'), 'طلب التقييم', it.ref, keys);
+            queue_(it.ref + '|' + l.pid + '|rate', it.phone, fill_(tpl_(set, 'rate', it), vars_(one, set, { 'الطالب': stu, 'الرابط': SITE + '/#rate-' + encodeURIComponent(l.pid) + linkKey_(it) })), mimg_(set, 'rate'), 'طلب التقييم', it.ref, keys);
         });
       });
       if (cancels.length) {
@@ -491,7 +511,7 @@ function autoJobs() {
         Object.keys(incs).forEach(pid => { if (incs[pid] > 0) writes.push({ transform: { document: DOCS + 'programs/' + pid, fieldTransforms: [{ fieldPath: 'left', increment: { integerValue: String(incs[pid]) } }] } }); });
         try {
           fsFetch_(':commit', 'post', { writes: writes });
-          cancels.forEach(it => queue_(it.ref + '|cancel', it.phone, fill_(tpl_(set, 'cancel'), vars_(it, set)), mimg_(set, 'cancel'), 'إلغاء لعدم السداد', it.ref, keys));
+          cancels.forEach(it => queue_(it.ref + '|cancel', it.phone, fill_(tpl_(set, 'cancel', it), vars_(it, set)), mimg_(set, 'cancel'), 'إلغاء لعدم السداد', it.ref, keys));
         } catch (e) { console.log('تعذّر إلغاء حجوزات ' + doc.id + ': ' + e.message); }   // غالبًا تعدّل الحجز بنفس اللحظة، تنعاد المحاولة بعد 15 دقيقة
       }
     });
